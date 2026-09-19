@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="multichoice">
+    <name>
+      <text><![CDATA[Câu hỏi test hệ thống]]></text>
+    </name>
+    <questiontext format="html">
+      <text><![CDATA[Đây là câu hỏi được import từ API Go. Câu hỏi test của tôi]]></text>
+    </questiontext>
+    <answer fraction="100">
+      <text><![CDATA[Đáp án đúng]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[Đáp án sai]]></text>
+    </answer>
+  </question>
+</quiz>

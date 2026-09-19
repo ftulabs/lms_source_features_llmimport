@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 1]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho hình chóp \(S.ABC\) có \(SA\) vuông góc với mặt phẳng đáy, đáy \(ABC\) là tam giác vuông tại \(B\). Biết \(AB = a\) và \(SA = 2a\). Khoảng cách từ điểm \(A\) đến mặt phẳng \((SBC)\) bằng:</p>]]></text>
+    </questiontext>
+    <answer fraction="0">
+      <text><![CDATA[\(\frac{2\sqrt{2}a}{3}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(\frac{\sqrt{5}a}{3}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(\frac{\sqrt{5}a}{5}\)]]></text>
+    </answer>
+    <answer fraction="100">
+      <text><![CDATA[\(\frac{2\sqrt{5}a}{5}\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 2]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho hàm số \(f(x)\) có đạo hàm \(f'(x) = (x-1)^2(2-x)\). Hàm số \(f(x)\) đồng biến trên khoảng nào?</p>]]></text>
+    </questiontext>
+    <answer fraction="0">
+      <text><![CDATA[\((-1; 3)\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\((2; +\infty)\)]]></text>
+    </answer>
+    <answer fraction="100">
+      <text><![CDATA[\((-\infty; 2)\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\((2; 5)\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 3]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Một xạ thủ lần lượt bắn hai viên đạn vào một bia. Xác suất trúng đích của viên đạn thứ nhất và thứ hai lần lượt là \(0{,}8\) và \(0{,}7\). Biết rằng kết quả các lần bắn là độc lập với nhau. Xác suất của biến cố “Cả hai lần bắn đều không trúng đích” là:</p>]]></text>
+    </questiontext>
+    <answer fraction="0">
+      <text><![CDATA[\(0{,}14\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(0{,}56\)]]></text>
+    </answer>
+    <answer fraction="100">
+      <text><![CDATA[\(0{,}06\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(0{,}6\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 4]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho hàm số \(y = f(x)\) xác định trên tập \(\mathbb{R}\) và có đồ thị như hình bên.</p><p>Mệnh đề nào dưới đây đúng?</p>]]></text>
+    </questiontext>
+    <answer fraction="100">
+      <text><![CDATA[Hàm số đạt cực đại tại \(x = 0\) và đạt cực tiểu tại \(x = 2\).]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[Hàm số có giá trị lớn nhất bằng \(2\) và giá trị nhỏ nhất bằng \(-2\).]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[Hàm số có giá trị cực tiểu bằng \(2\).]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[Hàm số có ba điểm cực trị.]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 5]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho hình chóp \(S.ABC\) có đáy \(ABC\) là tam giác đều cạnh \(a\). Cạnh bên \(SA = a\sqrt{3}\) và vuông góc với mặt đáy \((ABC)\). Gọi \(\varphi\) là góc nhị diện \([S, BC, A]\). Tính \(\tan \varphi\).</p>]]></text>
+    </questiontext>
+    <answer fraction="0">
+      <text><![CDATA[\(\tan \varphi = \sqrt{3}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(\tan \varphi = \frac{1}{2}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(\tan \varphi = \frac{1}{\sqrt{3}}\)]]></text>
+    </answer>
+    <answer fraction="100">
+      <text><![CDATA[\(\tan \varphi = 2\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 6]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho hàm số \(f(x)\) có bảng biến thiên như sau:</p><p>Hàm số đã cho đạt cực tiểu tại điểm</p>]]></text>
+    </questiontext>
+    <answer fraction="100">
+      <text><![CDATA[\(x = 3\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(x = 2\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(x = 1\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(x = -2\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 7]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Đạo hàm của hàm số \(y = \sin x + \cos 2x\) là:</p>]]></text>
+    </questiontext>
+    <answer fraction="0">
+      <text><![CDATA[\(y' = -\cos x + 2\sin 2x\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(y' = 2\cos 2x\)]]></text>
+    </answer>
+    <answer fraction="100">
+      <text><![CDATA[\(y' = \cos x - 2\sin 2x\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(y' = \cos x + 2\sin 2x\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 8]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho hình lập phương \(ABCD.A'B'C'D'\) có \(AC = a\sqrt{2}\). Thể tích khối lập phương đó bằng:</p>]]></text>
+    </questiontext>
+    <answer fraction="0">
+      <text><![CDATA[\(\frac{2a^3\sqrt{2}}{3}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(\frac{a^3}{3}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(2a^3\sqrt{2}\)]]></text>
+    </answer>
+    <answer fraction="100">
+      <text><![CDATA[\(a^3\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 9]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Giá trị lớn nhất của hàm số \(y = x^3 - 3x + 2\) trên đoạn \([0; 2]\) bằng:</p>]]></text>
+    </questiontext>
+    <answer fraction="100">
+      <text><![CDATA[\(4\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(2\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(0\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(5\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 10]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Phương trình tiếp tuyến của đồ thị \(y = x^3 + x\) tại điểm \(M(1; 2)\) là:</p>]]></text>
+    </questiontext>
+    <answer fraction="0">
+      <text><![CDATA[\(y = -4x + 2\)]]></text>
+    </answer>
+    <answer fraction="100">
+      <text><![CDATA[\(y = 4x - 2\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(y = -4x + 6\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(y = 4x + 2\)]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 11]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho hàm số \(y = \frac{2x+3}{x-1}\). Khẳng định nào đúng.</p>]]></text>
+    </questiontext>
+    <answer fraction="100">
+      <text><![CDATA[Hàm số nghịch biến trên các khoảng \((-\infty; 1)\) và \((1; +\infty)\).]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[Hàm số nghịch biến trên khoảng \((-\infty; 1) \cup (1; +\infty)\).]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[Hàm số nghịch biến trên \(\mathbb{R} \setminus \{1\}\).]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[Hàm số đồng biến trên \(\mathbb{R} \setminus \{1\}\).]]></text>
+    </answer>
+  </question>
+  <question type="multichoice">
+    <name><text><![CDATA[Câu 12]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho \(A\) và \(B\) là hai biến cố xung khắc liên quan đến một phép thử. Biết \(P(A) = \frac{1}{2}\), \(P(B) = \frac{1}{3}\), tính \(P(A \cup B)\).</p>]]></text>
+    </questiontext>
+    <answer fraction="100">
+      <text><![CDATA[\(\frac{5}{6}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(\frac{1}{6}\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(1\)]]></text>
+    </answer>
+    <answer fraction="0">
+      <text><![CDATA[\(\frac{2}{3}\)]]></text>
+    </answer>
+  </question>
+</quiz>

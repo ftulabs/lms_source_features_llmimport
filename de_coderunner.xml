@@ -1,0 +1,483 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem A - The Bento Box Adventure]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Boxed meals in Taiwan are very common, offering convenient and affordable nutrition-balanced choices for students and office workers. These meals typically include a variety of vegetables, protein, and rice, providing a well-rounded diet. With numerous options available at local self-service restaurants, they are a popular choice for those looking for a quick, healthy lunch.</p><p>There are five Taiwanese self-service restaurants numbered from 1 to 5. You plan to visit a different restaurant each day from Monday to Friday to pack a boxed meal for lunch. You’ve already visited one restaurant from Monday to Thursday, each time visiting a different one. Now, it’s Friday, and you want to visit the last remaining restaurant that you haven’t been to yet this week.</p><p>Write a program that takes as input the four restaurants you’ve already visited (one for each day from Monday to Thursday) and outputs the restaurant you should visit on Friday.</p><p><strong>Input Format</strong><br>A single line of input containing four integers \(a, b, c, d\), each between 1 and 5 (inclusive), representing the restaurant numbers you visited from Monday to Thursday, in order.</p><p><strong>Output Format</strong><br>Output the restaurant number you should visit on Friday.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le a, b, c, d \le 5\)</li><li>All four numbers will be different.</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[1 3 2 5]]></text></stdin>
+        <expected><text><![CDATA[4]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[2 5 4 3]]></text></stdin>
+        <expected><text><![CDATA[1]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem B - Bowling Frame]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Bowling is a national sport in Taiwan; everyone in the country plays the sport on a daily basis since their youth. Naturally, there are a lot of bowling alleys all over the country, and the competition between them is as intense as you can imagine.</p><p>Maw-Shang owns one such bowling alley. To stand out from other competitors in the industry and draw attention from customers, he decided to hold a special event every month that features various unorthodox bowling rules. For the event this month, he came up with a new version of the game called \(X\)-pin bowling. In the traditional 10-pin bowling game, a frame is built out of ten bowling pins forming a triangular shape of side length four. The pin closest to the player forms the first row, and the two pins behind it form the second row, and so on. Unlike the standard version, the game of \(X\)-pin bowling Maw-Shang designed allows a much larger number of pins that form a larger frame.</p><p>Maw-Shang owns \(w\) white pins and \(b\) black pins. To make this new game exciting for the customers, Maw-Shang wants to build the largest possible frame from these \(w + b\) pins. However, even though he is okay with using both colors in building the frame, for aesthetic reasons, Maw-Shang still wants the colors of the pins on the same row to be identical.</p><p>Please help Maw-Shang calculate the side length of the largest frame that he can build from his \(w + b\) pins!</p><p><strong>Input Format</strong><br>The first line of the input contains a single integer \(t\), the number of test cases. Each of the following \(t\) lines contains two integers \(w\) and \(b\), the number of white and black pins, respectively.</p><p><strong>Output Format</strong><br>For each test case, output in a single line the side length \(k\) of the largest pin satisfying Maw-Shang’s requirement you can build with the given pins.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le t \le 100\)</li><li>\(0 \le w, b \le 10^9\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[4
+1 2
+3 2
+3 3
+12 0]]></text></stdin>
+        <expected><text><![CDATA[2
+2
+3
+4]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem C - Cube]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>You are given an \(n \times n \times n\) big three-dimensional cube that contains \(n^3\) numbers. You have to choose \(n\) of those numbers so that their sum is as small as possible.</p><p>It is, however, forbidden to choose two numbers that are located in the same plane. That is, if we identify the positions in the cube by three Cartesian coordinates, then choosing two numbers from positions \((x, y, z)\) and \((x', y', z')\) is forbidden if \(x = x'\), \(y = y'\), or \(z = z'\).</p><p><strong>Input Format</strong><br>The input consists of the number \(n\) followed by \(n^3\) numbers in the cube. The numbers are presented as \(n\) two-dimensional matrices, one for each layer of the cube. More precisely, there will be \(n^2\) lines follow, each having \(n\) numbers. For each \(x, y, z\) (\(1 \le x, y, z \le n\)), the number at the position \((x, y, z)\) is listed as the \(z\)-th number in the \((x \times (n - 1) + y)\)-th line.</p><p><strong>Output Format</strong><br>The output consists of a single number. It is the minimum sum of \(n\) numbers chosen from the cube according to the above rules.</p><p><strong>Technical Specification</strong></p><ul><li>\(2 \le n \le 12\)</li><li>All numbers in the cube are integers between 0 and \(2 \times 10^7\).</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[3
+1 2 3
+4 5 6
+7 8 9
+1 1 1
+2 2 2
+3 3 3
+4 3 0
+2 1 4
+9 8 9]]></text></stdin>
+        <expected><text><![CDATA[5]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem D - Drunken Maze]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>You are given a two-dimensional maze with a start and end position. Your task is to find the fastest way to get from the start to the end position. The fastest way is to make the minimum number of steps where one step is going left, right, up, or down. Of course, you cannot walk through walls.</p><p>There is, however, a catch: If you make more than three steps in the same direction, you lose balance and fall down. Therefore, it is forbidden to make more than three consecutive steps in the same direction. It is okay to walk three times to the right, then one step to the left, and then again three steps to the right. This has the same effect as taking five steps to the right, but is slower.</p><p><strong>Input Format</strong><br>The first line contains two numbers \(n\) and \(m\), which are the height and width of the maze. This is followed by an ASCII-representation of the maze where <code>#</code> is a wall, <code>.</code> is an empty space, and <code>S</code> and <code>T</code> are the start and end positions.</p><p><strong>Output Format</strong><br>The minimum number of steps to reach the end position from the start position or -1 if that is impossible.</p><p><strong>Technical Specification</strong></p><ul><li>\(12 \le n \times m \le 200000\)</li><li>\(3 \le n, m \le 10000\)</li><li>Characters are only <code>.#ST</code> and there is exactly one <code>S</code> and one <code>T</code>.</li><li>The outer borders are only <code>#</code> (walls).</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[7 12
+############
+#S........T#
+#.########.#
+#..........#
+#..........#
+#..#..#....#
+############]]></text></stdin>
+        <expected><text><![CDATA[15]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5 8
+########
+#......#
+#.####.#
+#...T#S#
+########]]></text></stdin>
+        <expected><text><![CDATA[14]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5 8
+########
+#.#S...#
+#.####.#
+#...T#.#
+########]]></text></stdin>
+        <expected><text><![CDATA[-1]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem E - Beautiful Array]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>A-Ming’s birthday is coming, and his friend A-May decided to give him an integer array as a present. A-Ming has two favorite numbers \(a\) and \(b\), and he thinks an array is <i>beautiful</i> if its mean is exactly \(a\) and its median is exactly \(b\). Please help A-May find a beautiful array so her gift can impress A-Ming.</p><p>The mean of an array is its sum divided by its length. The median of an array is its middle element after sorting if its length is odd, or the mean of the two middle elements after sorting if its length is even.</p><p>Note that the mean and median are not rounded to an integer.</p><p><strong>Input Format</strong><br>The only line contains two integers \(a\) and \(b\).</p><p><strong>Output Format</strong><br>In the first line, print the length of the array.<br>In the second line, print the elements of the array.<br>If there are multiple solutions, you can print any. It can be proved that, under the constraints of the problem, a solution always exists.</p><p><strong>Technical Specification</strong></p><ul><li>\(-100 \le a, b \le 100\)</li><li>The length of the array must be between 1 and 1000.</li><li>The elements of the array must be integers, and their absolute values must not exceed \(10^6\).</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[3 4]]></text></stdin>
+        <expected><text><![CDATA[4
+3 -1 5 5]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[-100 -100]]></text></stdin>
+        <expected><text><![CDATA[1
+-100]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem F - Segmentation Folds]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Peter loves folding segments. There is a segment on a number line occupying the interval \([\ell, r]\). Since it is the prime time for folding the segments, Peter decides to fold the segment carefully. In each step, he chooses one of the two following operations whenever possible:</p><ol><li><b>Operation LTR</b>: he folds the segment from left to right, where \(\ell\) coincides with a point \(x\) (\(\ell < x \le r\)) such that \(\ell + x\) is a prime number. When Peter chooses this operation, he always chooses the largest possible value \(x\). Note that the segment occupies the interval \([\frac{1}{2}(\ell + x), r]\) afterwards.</li><li><b>Operation RTL</b>: he folds the segment from right to left, where \(r\) coincides with a point \(x\) (\(\ell \le x < r\)) such that \(r + x\) is a prime number. When Peter chooses this operation, he always chooses the smallest possible value \(x\). Note that the segment occupies the interval \([\ell, \frac{1}{2}(r + x)]\) afterwards.</li>Compound sequence refers to a sequence of operations specified above. Peter wants to fold the segment several times, resulting in the shortest possible interval whose length cannot be further reduced.</p><p>Please help Peter determine the number of folding sequences such that the resulting interval has the shortest possible length. Output the number modulo 998244353.</p><p><strong>Input Format</strong><br>The first line contains an integer \(t\), denoting the number of test cases. In each of the following \(t\) lines, there are two integers \(\ell\) and \(r\).</p><p><strong>Output Format</strong><br>For each test case, please output a line denoting the number of ways to fold the given segment such that the resulting segment has the shortest possible length, modulo 998244353.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le t \le 10\)</li><li>\(1 \le \ell < r \le 10^{12}\)</li><li>\(r - \ell \le 10^5\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[3
+1 30
+16 18
+142857 240135]]></text></stdin>
+        <expected><text><![CDATA[3
+1
+63]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem G - Grid Game]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Claire loves drawing lines. She receives a sheet of paper with an \(n \times n\) grid and begins drawing “lines” on it. Claire refers to each line as a set of consecutive vertical grid cells. When she draws a line, these cells are all covered with black ink. Initially, all the cells are white, and drawing lines turns some of them black. After drawing a few lines, Claire wonders: how many ways she can color an additional white cell black so that the remaining white cells do not form a single connected component?</p><p>Two cells are directly connected if they share an edge. Two cells \(x\) and \(y\) are indirectly connected if there exists a sequence of cells \(c_0, c_1, \dots, c_k\) with \(k > 1\) such that \(c_0 = x\), \(c_k = y\), and for every \(i \in \{1, 2, \dots, k\}\) the cells \(c_i\) and \(c_{i-1}\) are directly connected.</p><p>The grid has \(n\) rows and \(n\) columns, both indexed from 1 to \(n\). Claire will draw \(q\) lines. The \(i\)-th line is drawn in the \(y_i\)-th column, from the \(s_i\)-th row to the \(f_i\)-th row, where \(s_i \le f_i\) for each \(i \in \{1, 2, \dots, q\}\).</p><p><strong>Input Format</strong><br>The first line contains exactly one integer \(t\), indicating the number of test cases. Each test case begins with a line containing exactly two integers \(n\) and \(q\). Then \(q\) lines follow. For each \(i \in \{1, 2, \dots, q\}\), the \(i\)-th line contains three integers \(y_i, s_i, f_i\).</p><p><strong>Output Format</strong><br>Print an integer on a line, indicating how many ways Claire can color an additional white cell black so that the remaining white cells do not form a single connected component.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le t \le 125\)</li><li>\(2 \le n \le 10^9\)</li><li>\(q \ge 1\); the sum of all \(q\) values is at most \(10^5\)</li><li>\(1 \le y_i \le n\)</li><li>\(1 \le s_i \le f_i \le n\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[2
+3 1
+2 1 2
+5 2
+2 1 4
+4 2 5]]></text></stdin>
+        <expected><text><![CDATA[5
+15]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem H - Sheet Music]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Alice represented a song of length \(n\) as an integer sequence \(a_1, a_2, \dots, a_n\), where \(a_i\) is the pitch of the \(i\)-th note. Two songs \(a_1, a_2, \dots, a_n\) and \(b_1, b_2, \dots, b_n\) of length \(n\) are <i>musically equivalent</i> if for all \(1 \le i < n\), both \(a_i, a_{i+1}\) and \(b_i, b_{i+1}\) have the same pitch relationship (either both \(<\), both \(=\), or both \(>\)).</p><p>Alice is able to sing any note in the range of \([1, k]\). She wants to know how many different songs of length \(n\) within her range there are, if we treat musically equivalent songs as the same one. Print the answer modulo 998244353.</p><p><strong>Input Format</strong><br>The only line contains two integers \(n, k\).</p><p><strong>Output Format</strong><br>Output the number of different songs modulo 998244353.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le n \le 10^6\)</li><li>\(1 \le k \le 10^9\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[3 2]]></text></stdin>
+        <expected><text><![CDATA[7]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5 3]]></text></stdin>
+        <expected><text><![CDATA[67]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem I - Auto Complete]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>You are designing an auto-complete feature for a text editor. Your editor will support 4 kinds of operations on the current text \(t\):</p><ol><li><code>add i p_i</code>: Add an auto complete pattern \(p_i\) with ID \(i\).</li><li><code>delete i</code>: Delete an auto complete pattern \(p_i\).</li><li><code>append s</code>: Append a string \(s\) to the end of \(t\).</li><li><code>backspace c</code>: Delete \(c\) characters from the end of \(t\).</li></ol><p>After each action, your editor should suggest an auto-complete candidate \(i\) that matches the following criteria:</p><ol><li>The string \(p_i\) has a prefix equal to \(t\).</li><li>If there are multiple \(p_i\), pick the longest one.</li><li>If there are still multiple \(p_i\), pick the one with the smallest lexicographic order.</li><li>If there are still multiple \(p_i\), pick the one with the smallest ID.</li></ol><p><strong>Input Format</strong><br>The first line contains an integer \(n\), followed by \(n\) lines, with each line containing an action.</p><p><strong>Output Format</strong><br>The program should output \(n\) lines. For each action, output an integer \(i\), which means that after the action, \(p_i\) is the suggested candidate. If there is no match, output -1.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le n \le 10^6\)</li><li>Total characters in all \(p_i\) and \(s\) \(\le 2 \times 10^6\)</li><li>\(1 \le c \le 2 \times 10^6\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[6
+add 1 pattern1_alice
+add 2 pattern2_bob
+add 3 pattern3_charlie
+append pattern
+append 2_bobabc
+backspace 3]]></text></stdin>
+        <expected><text><![CDATA[1
+1
+3
+3
+-1
+2]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[6
+append pattern
+add 1 pattern1_alice____
+add 2 pattern2_bob______
+add 3 pattern3_charlie__
+delete 1
+delete 2]]></text></stdin>
+        <expected><text><![CDATA[-1
+1
+1
+1
+2
+3]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem J - Bottle Arrangement]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Mayaw works in a bar. The bar has a two-row wine rack where each row can fit exactly \(n\) bottles. There are already \(n\) bottles placed on the back row with heights \(a_1, \dots, a_n\). The owner has another \(n\) bottles with distinct heights \(b_1, \dots, b_n\) to put on the front row.</p><p>Each bottle on the back row should not be blocked by the one in front of it (if height \(h\) is put at position \(i\) on the front row, then \(h < a_i\)). Furthermore, the heights of the bottles in the front row, from left to right, must form a sequence that is first non-strictly increasing and then non-strictly decreasing.</p><p>Mayaw is allowed to reduce a bottle's height by removing its cap (which reduces its height by 1). Find the minimum number of bottle caps needed to be removed to satisfy the requirements, or output -1 if impossible.</p><p><strong>Input Format</strong><br>The first line contains an integer \(n\). The second line contains \(n\) integers \(a_1, \dots, a_n\). The third line contains \(n\) distinct integers \(b_1, \dots, b_n\).</p><p><strong>Output Format</strong><br>Output the minimum number of bottle caps needed to be removed, or -1 if impossible.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le n \le 5 \times 10^5\)</li><li>\(1 \le a_i, b_i \le 10^9\)</li><li>All \(b_i\) are distinct.</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5
+2 4 6 5 4
+1 2 3 4 5]]></text></stdin>
+        <expected><text><![CDATA[0]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5
+2 3 6 5 4
+1 2 3 4 5]]></text></stdin>
+        <expected><text><![CDATA[0]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5
+6 2 6 6 6
+1 2 3 4 5]]></text></stdin>
+        <expected><text><![CDATA[1]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5
+7 2 7 7 7
+1 3 4 5 6]]></text></stdin>
+        <expected><text><![CDATA[-1]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[10
+18 20 16 18 16 10 13 6 4 10
+19 10 9 15 4 16 6 12 3 17]]></text></stdin>
+        <expected><text><![CDATA[4]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem K - Trophic Balance Species]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Consider an ecosystem modeled as a directed graph \(D = (V, A)\), where nodes represent species and directed edges represent feeding relationships (prey \(x\) to predator \(y\)).</p><p>A species is termed a <i>trophic balance species</i> if the absolute difference between the number of species it can reach via a directed path (excluding itself) and the number of species that can reach it via a directed path (excluding itself) is minimized among all species in the ecosystem.</p><p>Find the set of all trophic balance species in the ecosystem.</p><p><strong>Input Format</strong><br>The first line contains two integers \(n\) and \(m\). Then, \(m\) lines follow, each containing two integers \(x_i\) and \(y_i\) indicating a directed edge from node \(x_i\) to node \(y_i\).</p><p><strong>Output Format</strong><br>Output on a single line the node identifiers of all trophic balance species in ascending order, separated by spaces.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le n \le 2 \times 10^5\)</li><li>\(0 \le m \le \min\{n(n - 1), 4 \times 10^5\}\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[4 3
+1 2
+2 3
+2 4]]></text></stdin>
+        <expected><text><![CDATA[2]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[4 5
+1 2
+1 3
+1 4
+2 3
+3 2]]></text></stdin>
+        <expected><text><![CDATA[2 3 4]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem L - Building Castle]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>A-Ju's castle is represented as a 2D convex polygon on the plane. She aims to rebuild her castle into a point symmetric convex polygon. The cost of rebuilding is proportional to the area of the symmetric difference between the original castle and the new castle.</p><p>Write a program that helps A-Ju find the minimum area of the symmetric difference between the original castle and the optimal point-symmetric convex polygon.</p><p><strong>Input Format</strong><br>The first line contains an integer \(n\), representing the number of vertices. Then \(n\) lines follow, each containing coordinates \(x_i, y_i\) of the vertices in counterclockwise order.</p><p><strong>Output Format</strong><br>Print a single real number representing the minimum area of the symmetric difference.</p><p><strong>Technical Specification</strong></p><ul><li>\(3 \le n \le 500\)</li><li>\(|x_i|, |y_i| \le 10^4\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[3
+2 1
+6 3
+3 7]]></text></stdin>
+        <expected><text><![CDATA[3.666666666667]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[4
+0 0
+5 0
+5 5
+0 5]]></text></stdin>
+        <expected><text><![CDATA[0.000000000000]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem M - Selection Sort]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Given an array \(s\) of \(n\) integers, you can use a selection sort function <code>alice_sort</code> as a building block. You can perform at most one <i>prefix sort</i> of length \(i\) (cost \(i^2\)) and at most one <i>suffix sort</i> of length \(i\) (cost \(i^2\)) in any order.</p><p>Determine the minimum total cost to sort the array \(s\) in non-decreasing order.</p><p><strong>Input Format</strong><br>The first line contains an integer \(n\). The second line contains \(n\) integers \(s_0, s_1, \dots, s_{n-1}\).</p><p><strong>Output Format</strong><br>Output an integer indicating the minimum cost to sort the array.</p><p><strong>Technical Specification</strong></p><ul><li>\(1 \le n \le 10^6\)</li><li>\(0 \le s_i < 2^{31} - 1\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[6
+3 2 5 5 4 1]]></text></stdin>
+        <expected><text><![CDATA[25]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[4
+4 3 2 1]]></text></stdin>
+        <expected><text><![CDATA[16]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name><text><![CDATA[Problem N - Railway Construction]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>There are \(n\) states in Truckski. Building a railway between state \(u\) and state \(v\) costs \(a_u + a_v\) dollars, except for \(m\) forbidden pairs. The government will choose one state \(u\) to build a central prison and sever all railway connections to state \(u\). The remaining \(n - 1\) states must be connected to each other.</p><p>For each state \(u \in \{1, 2, \dots, n\}\), calculate the minimum cost to construct railroads such that all other states remain connected, or output -1 if impossible.</p><p><strong>Input Format</strong><br>The first line contains \(n\) and \(m\). The second line contains \(n\) integers \(a_1, \dots, a_n\). The next \(m\) lines contain pairs \(u_i, v_i\) between which no direct railway can be built.</p><p><strong>Output Format</strong><br>Output \(n\) integers in one line, where the \(i\)-th integer is the minimum construction cost when state \(i\) holds the prison.</p><p><strong>Technical Specification</strong></p><ul><li>\(2 \le n \le 10^5\)</li><li>\(0 \le m \le 10^5\)</li><li>\(1 \le a_i \le 10^9\)</li></ul>]]></text>
+    </questiontext>
+    <coderunnertype>cpp_program</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>1</allornothing>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[5 3
+1 2 1 1 1
+1 4
+1 5
+2 5]]></text></stdin>
+        <expected><text><![CDATA[7 6 8 7 7]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode><text><![CDATA[]]></text></testcode>
+        <stdin><text><![CDATA[3 2
+1 2 3
+1 2
+2 3]]></text></stdin>
+        <expected><text><![CDATA[-1 4 -1]]></text></expected>
+        <extra><text><![CDATA[]]></text></extra>
+        <display><text><![CDATA[SHOW]]></text></display>
+      </testcase>
+    </testcases>
+  </question>
+</quiz>

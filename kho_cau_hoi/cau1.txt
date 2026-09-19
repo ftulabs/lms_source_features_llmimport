@@ -1,0 +1,7 @@
+Câu hỏi Trắc nghiệm:                                                                                                                                                           
+Hệ thống FPT phân chia mạng thành mấy lớp? (1)                                                                                                                                
+    A. 2 lớp                                                                                                                                                                       
+    B. 3 lớp                                                                                                                                                                       
+    C. 4 lớp                                                                                                                                                                       
+    D. 7 lớp                                                                                                                                                                       
+    Đáp án đúng: B      

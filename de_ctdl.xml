@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+  <question type="essay">
+    <name><text><![CDATA[Câu 1]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho dãy số <b>41 &nbsp; 2 &nbsp; 14 &nbsp; 9 &nbsp; 15 &nbsp; 2 &nbsp; 10</b></p><p>a. Hãy minh hoá kết quả thực hiện <b>từng bước sắp xếp</b> theo thứ tự tăng bằng giải thuật <b>chèn trực tiếp (Insertion Sort)</b>. <b>(1 điểm)</b></p><p>b. Hãy viết hàm sắp xếp mảng số nguyên tăng dần (bằng ngôn ngữ C++) dùng giải thuật <b>chèn trực tiếp</b>. <b>(1 điểm)</b></p><p>c. Hãy trình bày từng bước và cho biết <b>vị trí tìm thấy</b> khi áp dụng <b>giải thuật tìm nhị phân</b> để tìm phần tử có giá trị <b>\(x=15\)</b> trên dãy số sau <b>(0,5 điểm)</b></p><table border="1" style="border-collapse: collapse; text-align: center;"><tbody><tr><td>2</td><td>3</td><td>6</td><td>10</td><td>11</td><td>15</td><td>15</td><td>21</td><td>24</td><td>27</td></tr><tr><td><b>Vịtrí 0</b></td><td><b>1</b></td><td><b>2</b></td><td><b>3</b></td><td><b>4</b></td><td><b>5</b></td><td><b>6</b></td><td><b>7</b></td><td><b>8</b></td><td><b>9</b></td></tr></tbody></table>]]></text>
+    </questiontext>
+  </question>
+  <question type="essay">
+    <name><text><![CDATA[Câu 2]]></text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Cho khai báo cấu trúc danh sách liên kết đơn số nguyên và các hàm được cài đặt sẵn bằng ngôn ngữ C++ như sau:</p><pre><code>struct tnode
+{
+    int data;
+    struct tnode *pNext;
+};
+typedef struct tnode NODE;
+struct tlist
+{
+    NODE *pHead, *pTail;
+};
+typedef struct tlist LIST;</code></pre><table border="1" style="border-collapse: collapse;"><thead><tr><th>Stt</th><th>Mẫu hàm</th><th>Mô tả</th></tr></thead><tbody><tr><td>1</td><td>void KhoiTao(LIST &amp;list);</td><td>Khởi Tạo Danh sách rỗng danh sách list</td></tr><tr><td>2</td><td>void ThemDau(LIST &amp;list, NODE *pNew);</td><td>Thêm node pNew vào đầu danh sách list</td></tr></tbody></table><p>Hãy cài đặt bổ sung các hàm sau:</p><table border="1" style="border-collapse: collapse;"><thead><tr><th>Stt</th><th>Mẫu hàm</th><th>Mô tả</th></tr></thead><tbody><tr><td>1</td><td>Void InDanhSach(LIST list);</td><td>In ra màn hình gái trị các node có trong danh sách list <b>(0,5 điểm)</b></td></tr><tr><td>2</td><td>Int DemLe(LIST list);</td><td>Đếm và trả về số lượng node có chứa giá trị lẻ trong danh sách list <b>(0,5 điểm)</b></td></tr><tr><td>3</td><td>void DaoNguoc(LIST list1, LIST &amp;list2);</td><td>Tạo danh sách list2, sao cho list2 là danh sách đảo ngược của list1 <b>(0,5 điểm)</b></td></tr><tr><td>4</td><td>Bool LaRong(LIST list);</td><td>Kiểm tra xem danh sách có rỗng hay không? Nếu rỗng thì trả về true, nhược lại trả về flase <b>(0,5 điểm)</b></td></tr></tbody></table>]]></text>
+    </questiontext>
+  </question>
+</quiz>

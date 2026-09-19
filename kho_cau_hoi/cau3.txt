@@ -1,0 +1,35 @@
+Câu hỏi ICPC (CodeRunner):
+    Bài C - Xây dựng đường sắt (Railway Construction)
+    
+    Mô tả bài toán:
+    Có n tiểu bang ở quốc gia Truckski. Việc xây dựng một tuyến đường sắt giữa tiểu bang u và tiểu bang v tốn a_u + a_v đô la. 
+    Tuy nhiên, có m cặp tiểu bang bị cấm không thể xây dựng tuyến đường sắt trực tiếp. 
+    Hãy tính toán chi phí tối thiểu để xây dựng hệ thống đường sắt sao cho tất cả các tiểu bang đều được kết nối với nhau.
+    
+    Input:
+    - Dòng đầu tiên chứa hai số nguyên n và m (2 <= n <= 10^5, 0 <= m <= 10^5).
+    - Dòng thứ hai chứa n số nguyên a_1, a_2, ..., a_n.
+    - m dòng tiếp theo, mỗi dòng chứa cặp số u_i, v_i biểu thị các tuyến đường cấm.
+    
+    Output:
+    - In ra một số nguyên duy nhất là chi phí tối thiểu để xây dựng hệ thống đường sắt. Nếu không thể kết nối tất cả các tiểu bang, in ra -1.
+    
+    Testcase 1 (Sample 1):
+    Input:
+    5 3   
+    1 2 1 1 1
+    1 4      
+    1 5 
+    2 5
+    Output:
+    7 6 8 7 7
+             
+    Testcase 2 (Sample 2):
+    Input:
+    3 2   
+    1 2 3
+    1 2   
+    2 3 
+    Output:
+    -1 4 -1
+           

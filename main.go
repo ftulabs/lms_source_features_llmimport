@@ -29,6 +29,133 @@ func formatMathHTML(text string) string {
 
 const aiNoticeHTML = `<div class="alert alert-warning" style="font-size:0.9em;color:#856404;background-color:#fff3cd;padding:6px;border-radius:4px;margin-bottom:8px;">⚠️ <em>Lưu ý: Nội dung câu hỏi được trích xuất tự động bằng AI. Giảng viên vui lòng rà soát lại (double-check) trước khi sử dụng.</em></div>`
 
+func formatQuestionBodyHTML(title string, grade float64, rawContent string) string {
+	var sb strings.Builder
+
+	// Header Card with Title and Grade Badge
+	sb.WriteString(fmt.Sprintf(
+		`<div style="font-size:1.15em;font-weight:600;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin-bottom:12px;">`+
+			`%s <span style="font-size:0.75em;font-weight:normal;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;margin-left:8px;vertical-align:middle;">%.1f điểm</span>`+
+			`</div>`,
+		title, grade,
+	))
+
+	bodyText := rawContent
+	sampleIO := ""
+	if strings.Contains(bodyText, "Ví dụ 1") || strings.Contains(bodyText, "Testcase 1") || (strings.Contains(bodyText, "Input:") && strings.Contains(bodyText, "Output:")) {
+		loc := regexp.MustCompile(`(?i)(?:^|\n)(Ví dụ\s*\d+|Testcase\s*\d+|Input:)`).FindStringIndex(bodyText)
+		if len(loc) > 0 {
+			sampleIO = strings.TrimSpace(bodyText[loc[0]:])
+			bodyText = strings.TrimSpace(bodyText[:loc[0]])
+		}
+	}
+
+	lines := strings.Split(bodyText, "\n")
+	var inCodeBlock bool
+	var codeBuffer []string
+
+	flushCode := func() {
+		if len(codeBuffer) > 0 {
+			codeText := strings.Join(codeBuffer, "\n")
+			codeText = strings.ReplaceAll(codeText, "<", "&lt;")
+			codeText = strings.ReplaceAll(codeText, ">", "&gt;")
+			sb.WriteString(fmt.Sprintf(
+				`<pre style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #3b82f6;padding:10px 14px;border-radius:6px;font-family:'Consolas','Monaco','Courier New',monospace;font-size:0.95em;line-height:1.45;overflow-x:auto;margin:10px 0;"><code>%s</code></pre>`,
+				codeText,
+			))
+			codeBuffer = nil
+		}
+		inCodeBlock = false
+	}
+
+	var currentSubLabel string
+	var currentSubText []string
+
+	flushSub := func() {
+		if currentSubLabel != "" {
+			fullSub := strings.Join(currentSubText, " ")
+			fullSub = formatMathHTML(fullSub)
+			sb.WriteString(fmt.Sprintf(
+				`<div style="margin:6px 0 6px 14px;line-height:1.6;"><strong style="color:#0f172a;">%s</strong> %s</div>`,
+				currentSubLabel, fullSub,
+			))
+			currentSubLabel = ""
+			currentSubText = nil
+		}
+	}
+
+	subRegex := regexp.MustCompile(`(?i)^([a-z]\)|\d+\.\d+\.?)\s*(.*)`)
+	codeStartRegex := regexp.MustCompile(`(?i)(^struct\s+\w+|^typedef\s+struct|^\w+\s*=\s*[\{\[]|^#include|def\s+\w+\()`)
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			if inCodeBlock && len(codeBuffer) > 0 {
+				codeBuffer = append(codeBuffer, "")
+			}
+			continue
+		}
+
+		// Detect code block start/end
+		if !inCodeBlock && codeStartRegex.MatchString(trimmed) {
+			flushSub()
+			inCodeBlock = true
+			codeBuffer = append(codeBuffer, line)
+			if strings.Count(trimmed, "{") > 0 && strings.Count(trimmed, "{") == strings.Count(trimmed, "}") && strings.HasSuffix(trimmed, "};") {
+				flushCode()
+			}
+			continue
+		}
+
+		if inCodeBlock {
+			codeBuffer = append(codeBuffer, line)
+			if (strings.HasSuffix(trimmed, "}") || strings.HasSuffix(trimmed, "};") || strings.HasSuffix(trimmed, "]")) &&
+				!strings.Contains(trimmed, "for ") && !strings.Contains(trimmed, "if ") {
+				flushCode()
+			}
+			continue
+		}
+
+		// Check for sub-questions like a) or 6.1.
+		if subMatch := subRegex.FindStringSubmatch(trimmed); len(subMatch) > 2 {
+			flushSub()
+			currentSubLabel = subMatch[1]
+			currentSubText = append(currentSubText, subMatch[2])
+			continue
+		}
+
+		if currentSubLabel != "" {
+			// Continuation of sub-task
+			currentSubText = append(currentSubText, trimmed)
+			continue
+		}
+
+		// Normal paragraph
+		pText := formatMathHTML(trimmed)
+		sb.WriteString(fmt.Sprintf(`<p style="line-height:1.65;margin:6px 0;color:#1e293b;">%s</p>`, pText))
+	}
+	flushCode()
+	flushSub()
+
+	if sampleIO != "" {
+		testcaseBlocks := regexp.MustCompile(`(?s)Input:\s*(.*?)\s*Output:\s*(.*?)(?:Testcase|Ví dụ|$)`).FindAllStringSubmatch(sampleIO, -1)
+		if len(testcaseBlocks) > 0 {
+			sb.WriteString(`<div style="margin-top:14px;">`)
+			sb.WriteString(`<div style="font-weight:600;font-size:0.95em;color:#334155;margin-bottom:6px;">Ví dụ mẫu (Sample Testcases):</div>`)
+			sb.WriteString(`<table style="width:100%;max-width:550px;border-collapse:collapse;font-size:0.9em;background:#fff;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;">`)
+			sb.WriteString(`<thead><tr style="background:#f1f5f9;text-align:left;"><th style="border:1px solid #cbd5e1;padding:6px 12px;color:#334155;">Input</th><th style="border:1px solid #cbd5e1;padding:6px 12px;color:#334155;">Output</th></tr></thead><tbody>`)
+			for _, tc := range testcaseBlocks {
+				in := strings.TrimSpace(tc[1])
+				out := strings.TrimSpace(tc[2])
+				sb.WriteString(fmt.Sprintf(`<tr><td style="border:1px solid #cbd5e1;padding:6px 12px;font-family:monospace;background:#f8fafc;">%s</td><td style="border:1px solid #cbd5e1;padding:6px 12px;font-family:monospace;background:#f8fafc;">%s</td></tr>`, in, out))
+			}
+			sb.WriteString(`</tbody></table></div>`)
+		}
+	}
+
+	return sb.String()
+}
+
 func parseTextToXML(text string) string {
 	var xmlBuilder strings.Builder
 	xmlBuilder.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n<quiz>\n")
@@ -105,9 +232,14 @@ func parseTextToXML(text string) string {
 			if questionText == "" {
 				questionText = fmt.Sprintf("Câu hỏi %d", qNum)
 			}
-			questionText = formatMathHTML(questionText)
+			qBodyHTML := fmt.Sprintf(
+				`<div style="font-size:1.15em;font-weight:600;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin-bottom:12px;">`+
+					`Câu hỏi %d <span style="font-size:0.75em;font-weight:normal;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;margin-left:8px;vertical-align:middle;">%.1f điểm</span>`+
+					`</div><p style="line-height:1.65;margin:8px 0;color:#1e293b;">%s</p>`,
+				qNum, grade, formatMathHTML(questionText),
+			)
 			xmlBuilder.WriteString(fmt.Sprintf("    <name><text><![CDATA[%s]]></text></name>\n", questionText))
-			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[<p>%s</p>]]></text>\n    </questiontext>\n", questionText))
+			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </questiontext>\n", qBodyHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <generalfeedback format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </generalfeedback>\n", aiNoticeHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <defaultgrade>%.7f</defaultgrade>\n", grade))
 
@@ -133,8 +265,14 @@ func parseTextToXML(text string) string {
 			}
 			qText = formatMathHTML(qText)
 
+			ddHTML := fmt.Sprintf(
+				`<div style="font-size:1.15em;font-weight:600;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin-bottom:12px;">`+
+					`Câu hỏi Kéo thả %d <span style="font-size:0.75em;font-weight:normal;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;margin-left:8px;vertical-align:middle;">%.1f điểm</span>`+
+					`</div><p style="line-height:1.75;margin:8px 0;font-size:1.05em;color:#1e293b;">%s</p>`,
+				qNum, grade, qText,
+			)
 			xmlBuilder.WriteString(fmt.Sprintf("    <name><text><![CDATA[Câu hỏi Kéo thả %d]]></text></name>\n", qNum))
-			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[<p>%s</p>]]></text>\n    </questiontext>\n", qText))
+			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </questiontext>\n", ddHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <generalfeedback format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </generalfeedback>\n", aiNoticeHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <defaultgrade>%.7f</defaultgrade>\n", grade))
 
@@ -176,8 +314,7 @@ func parseTextToXML(text string) string {
 			if strings.Contains(desc, "Testcase") {
 				desc = strings.Split(desc, "Testcase")[0]
 			}
-			desc = strings.TrimSpace(strings.ReplaceAll(desc, "\n", "<br/>"))
-			desc = formatMathHTML(desc)
+			desc = strings.TrimSpace(desc)
 
 			// Language detection
 			crType := "python3"
@@ -185,8 +322,9 @@ func parseTextToXML(text string) string {
 				crType = "cpp_program"
 			}
 
+			qBodyHTML := formatQuestionBodyHTML(title, grade, desc)
 			xmlBuilder.WriteString(fmt.Sprintf("    <name><text><![CDATA[%s]]></text></name>\n", title))
-			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[<p>%s</p>]]></text>\n    </questiontext>\n", desc))
+			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </questiontext>\n", qBodyHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <generalfeedback format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </generalfeedback>\n", aiNoticeHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <coderunnertype>%s</coderunnertype>\n", crType))
 			xmlBuilder.WriteString(fmt.Sprintf("    <defaultgrade>%.7f</defaultgrade>\n", grade))

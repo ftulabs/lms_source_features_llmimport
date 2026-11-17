@@ -1,7 +1,10 @@
 main
+moodle-ai-import
 venv/
 __pycache__/
 *.pyc
 .env
 .env.*
 *.orig
+*.xml
+*.csv

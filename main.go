@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type MoodleResponse struct {
@@ -23,6 +26,8 @@ func formatMathHTML(text string) string {
 	text = regexp.MustCompile(`\^([a-zA-Z0-9]+)`).ReplaceAllString(text, "<sup>$1</sup>")
 	return text
 }
+
+const aiNoticeHTML = `<div class="alert alert-warning" style="font-size:0.9em;color:#856404;background-color:#fff3cd;padding:6px;border-radius:4px;margin-bottom:8px;">⚠️ <em>Lưu ý: Nội dung câu hỏi được trích xuất tự động bằng AI. Giảng viên vui lòng rà soát lại (double-check) trước khi sử dụng.</em></div>`
 
 func parseTextToXML(text string) string {
 	var xmlBuilder strings.Builder
@@ -103,6 +108,7 @@ func parseTextToXML(text string) string {
 			questionText = formatMathHTML(questionText)
 			xmlBuilder.WriteString(fmt.Sprintf("    <name><text><![CDATA[%s]]></text></name>\n", questionText))
 			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[<p>%s</p>]]></text>\n    </questiontext>\n", questionText))
+			xmlBuilder.WriteString(fmt.Sprintf("    <generalfeedback format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </generalfeedback>\n", aiNoticeHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <defaultgrade>%.7f</defaultgrade>\n", grade))
 
 			for _, ans := range answers {
@@ -129,6 +135,7 @@ func parseTextToXML(text string) string {
 
 			xmlBuilder.WriteString(fmt.Sprintf("    <name><text><![CDATA[Câu hỏi Kéo thả %d]]></text></name>\n", qNum))
 			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[<p>%s</p>]]></text>\n    </questiontext>\n", qText))
+			xmlBuilder.WriteString(fmt.Sprintf("    <generalfeedback format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </generalfeedback>\n", aiNoticeHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <defaultgrade>%.7f</defaultgrade>\n", grade))
 
 			for _, match := range dragWordsMatch {
@@ -180,6 +187,7 @@ func parseTextToXML(text string) string {
 
 			xmlBuilder.WriteString(fmt.Sprintf("    <name><text><![CDATA[%s]]></text></name>\n", title))
 			xmlBuilder.WriteString(fmt.Sprintf("    <questiontext format=\"html\">\n      <text><![CDATA[<p>%s</p>]]></text>\n    </questiontext>\n", desc))
+			xmlBuilder.WriteString(fmt.Sprintf("    <generalfeedback format=\"html\">\n      <text><![CDATA[%s]]></text>\n    </generalfeedback>\n", aiNoticeHTML))
 			xmlBuilder.WriteString(fmt.Sprintf("    <coderunnertype>%s</coderunnertype>\n", crType))
 			xmlBuilder.WriteString(fmt.Sprintf("    <defaultgrade>%.7f</defaultgrade>\n", grade))
 			xmlBuilder.WriteString("    <prototypetype>0</prototypetype>\n    <allornothing>1</allornothing>\n    <penalty>0</penalty>\n    <hidden>0</hidden>\n")
@@ -209,6 +217,54 @@ func parseTextToXML(text string) string {
 	return xmlBuilder.String()
 }
 
+func performOCR(imagePath string) (string, error) {
+	data, err := os.ReadFile(imagePath)
+	if err != nil {
+		return "", err
+	}
+	b64 := base64.StdEncoding.EncodeToString(data)
+
+	ollamaHost := os.Getenv("OLLAMA_HOST")
+	if ollamaHost == "" {
+		ollamaHost = "http://localhost:11434"
+	}
+
+	modelName := os.Getenv("OCR_MODEL")
+	if modelName == "" {
+		modelName = "longwayxu/xiaomi-ocr-0:bf16"
+	}
+
+	reqBody := map[string]interface{}{
+		"model":  modelName,
+		"prompt": "Extract all information from the document image and represent it in markdown format. Formulas should be represented using LATEX.",
+		"images": []string{b64},
+		"stream": false,
+	}
+	jsonBytes, err := json.Marshal(reqBody)
+	if err != nil {
+		return "", err
+	}
+
+	client := &http.Client{Timeout: 180 * time.Second}
+	resp, err := client.Post(ollamaHost+"/api/generate", "application/json", bytes.NewBuffer(jsonBytes))
+	if err != nil {
+		return "", fmt.Errorf("failed to contact OCR service (%s): %w", ollamaHost, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("OCR service returned status %d", resp.StatusCode)
+	}
+
+	var res struct {
+		Response string `json:"response"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		return "", err
+	}
+	return res.Response, nil
+}
+
 func generateXMLFromImageHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -234,18 +290,54 @@ func generateXMLFromImageHandler(w http.ResponseWriter, r *http.Request) {
 		defer os.Remove(tempFile.Name())
 		io.Copy(tempFile, file)
 
+		// 1. Native text extraction (poppler fast path)
 		out, err := exec.Command("pdftotext", tempFile.Name(), "-").Output()
-		if err == nil {
+		if err == nil && len(strings.TrimSpace(string(out))) > 30 {
 			textContent = string(out)
+			log.Printf("Native text extraction succeeded (%d chars)\n", len(textContent))
 		} else {
-			textContent = "Failed to read PDF text"
+			// 2. Scanned PDF fallback: render pages to PNG and run Xiaomi-OCR-0
+			log.Printf("PDF has no extractable text stream. Falling back to Xiaomi-OCR-0...\n")
+			tempPrefix := tempFile.Name() + "_page"
+			cmd := exec.Command("pdftoppm", "-png", "-r", "150", tempFile.Name(), tempPrefix)
+			if err := cmd.Run(); err != nil {
+				http.Error(w, fmt.Sprintf("Failed to rasterize PDF for OCR: %v", err), http.StatusInternalServerError)
+				return
+			}
+			renderedPages, _ := filepath.Glob(tempPrefix + "-*.png")
+			for _, pagePath := range renderedPages {
+				defer os.Remove(pagePath)
+				pageText, ocrErr := performOCR(pagePath)
+				if ocrErr == nil {
+					textContent += "\n" + pageText
+				} else {
+					log.Printf("OCR error on %s: %v\n", pagePath, ocrErr)
+				}
+			}
 		}
+	} else if ext == ".png" || ext == ".jpg" || ext == ".jpeg" {
+		// Image direct OCR
+		tempImg, err := os.CreateTemp("", "*"+ext)
+		if err != nil {
+			http.Error(w, "Failed to create temp file", http.StatusInternalServerError)
+			return
+		}
+		defer os.Remove(tempImg.Name())
+		io.Copy(tempImg, file)
+
+		log.Printf("Image file detected (%s). Running Xiaomi-OCR-0...\n", ext)
+		imgText, ocrErr := performOCR(tempImg.Name())
+		if ocrErr != nil {
+			http.Error(w, fmt.Sprintf("OCR failed: %v", ocrErr), http.StatusInternalServerError)
+			return
+		}
+		textContent = imgText
 	} else {
-		http.Error(w, "Please upload a PDF file for text extraction", http.StatusBadRequest)
+		http.Error(w, "Supported formats: .pdf, .png, .jpg, .jpeg", http.StatusBadRequest)
 		return
 	}
 
-	log.Printf("Processing PDF upload: %s, extracted %d chars\n", header.Filename, len(textContent))
+	log.Printf("Processing upload: %s, total extracted %d chars\n", header.Filename, len(textContent))
 
 	xmlOutput := parseTextToXML(textContent)
 

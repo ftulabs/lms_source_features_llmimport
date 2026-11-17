@@ -29,6 +29,65 @@ func formatMathHTML(text string) string {
 
 const aiNoticeHTML = `<div class="alert alert-warning" style="font-size:0.9em;color:#856404;background-color:#fff3cd;padding:6px;border-radius:4px;margin-bottom:8px;">⚠️ <em>Lưu ý: Nội dung câu hỏi được trích xuất tự động bằng AI. Giảng viên vui lòng rà soát lại (double-check) trước khi sử dụng.</em></div>`
 
+func renderOTSLToHTML(otsl string) string {
+	otsl = strings.TrimSpace(otsl)
+	rows := strings.Split(otsl, "<nl>")
+	var sb strings.Builder
+	sb.WriteString(`<div style="overflow-x:auto;margin:10px 0;">` +
+		`<table style="border-collapse:collapse;width:100%;max-width:700px;font-size:0.9em;background:#fff;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;"><tbody>`)
+
+	for rIdx, row := range rows {
+		row = strings.TrimSpace(row)
+		if row == "" {
+			continue
+		}
+		sb.WriteString("<tr>")
+		tagRegex := regexp.MustCompile(`(<(?:fcel|ecel|lcel|ucel)>)`)
+		indices := tagRegex.FindAllStringIndex(row, -1)
+		if len(indices) == 0 {
+			sb.WriteString(fmt.Sprintf(`<td style="border:1px solid #cbd5e1;padding:6px 10px;">%s</td>`, row))
+		} else {
+			for i, idx := range indices {
+				tag := row[idx[0]:idx[1]]
+				start := idx[1]
+				end := len(row)
+				if i+1 < len(indices) {
+					end = indices[i+1][0]
+				}
+				cellContent := strings.TrimSpace(row[start:end])
+				if tag == "<ecel>" {
+					cellContent = "&nbsp;"
+				}
+
+				bg := "#fff"
+				fw := "normal"
+				align := "left"
+				if rIdx == 0 {
+					bg = "#f1f5f9"
+					fw = "600"
+				}
+				if len(cellContent) <= 4 {
+					align = "center"
+				}
+				sb.WriteString(fmt.Sprintf(`<td style="border:1px solid #cbd5e1;padding:6px 10px;background:%s;font-weight:%s;text-align:%s;color:#334155;">%s</td>`, bg, fw, align, cellContent))
+			}
+		}
+		sb.WriteString("</tr>")
+	}
+	sb.WriteString(`</tbody></table></div>`)
+	return sb.String()
+}
+
+func processContentWithTables(text string) string {
+	if !strings.Contains(text, "<fcel>") {
+		return text
+	}
+	tableRegex := regexp.MustCompile(`(?s)(?:<[feul]cel>|<nl>)[^<]*(?:(?:<[feul]cel>|<nl>)[^<]*)*`)
+	return tableRegex.ReplaceAllStringFunc(text, func(m string) string {
+		return renderOTSLToHTML(m)
+	})
+}
+
 func formatQuestionBodyHTML(title string, grade float64, rawContent string) string {
 	var sb strings.Builder
 
@@ -53,6 +112,7 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 	lines := strings.Split(bodyText, "\n")
 	var inCodeBlock bool
 	var codeBuffer []string
+	braceDepth := 0
 
 	flushCode := func() {
 		if len(codeBuffer) > 0 {
@@ -66,6 +126,7 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 			codeBuffer = nil
 		}
 		inCodeBlock = false
+		braceDepth = 0
 	}
 
 	var currentSubLabel string
@@ -74,6 +135,7 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 	flushSub := func() {
 		if currentSubLabel != "" {
 			fullSub := strings.Join(currentSubText, " ")
+			fullSub = processContentWithTables(fullSub)
 			fullSub = formatMathHTML(fullSub)
 			sb.WriteString(fmt.Sprintf(
 				`<div style="margin:6px 0 6px 14px;line-height:1.6;"><strong style="color:#0f172a;">%s</strong> %s</div>`,
@@ -84,10 +146,22 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 		}
 	}
 
-	subRegex := regexp.MustCompile(`(?i)^([a-z]\)|\d+\.\d+\.?)\s*(.*)`)
-	codeStartRegex := regexp.MustCompile(`(?i)(^struct\s+\w+|^typedef\s+struct|^\w+\s*=\s*[\{\[]|^#include|def\s+\w+\()`)
+	subRegex := regexp.MustCompile(`(?i)^([a-z][\.\)]|\d+\.\d+\.?)\s*(.*)`)
+	codeStartRegex := regexp.MustCompile(`(?i)(^struct\s+\w+|^typedef\s+|^#include|^class\s+\w+|def\s+\w+\()`)
 
-	for _, line := range lines {
+	hasNextCode := func(idx int) bool {
+		for j := idx + 1; j < len(lines); j++ {
+			nxt := strings.TrimSpace(lines[j])
+			if nxt == "" {
+				continue
+			}
+			return codeStartRegex.MatchString(nxt)
+		}
+		return false
+	}
+
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			if inCodeBlock && len(codeBuffer) > 0 {
@@ -96,12 +170,13 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 			continue
 		}
 
-		// Detect code block start/end
+		// Detect code block start
 		if !inCodeBlock && codeStartRegex.MatchString(trimmed) {
 			flushSub()
 			inCodeBlock = true
 			codeBuffer = append(codeBuffer, line)
-			if strings.Count(trimmed, "{") > 0 && strings.Count(trimmed, "{") == strings.Count(trimmed, "}") && strings.HasSuffix(trimmed, "};") {
+			braceDepth += strings.Count(trimmed, "{") - strings.Count(trimmed, "}")
+			if braceDepth <= 0 && strings.HasSuffix(trimmed, ";") && !hasNextCode(i) {
 				flushCode()
 			}
 			continue
@@ -109,14 +184,16 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 
 		if inCodeBlock {
 			codeBuffer = append(codeBuffer, line)
-			if (strings.HasSuffix(trimmed, "}") || strings.HasSuffix(trimmed, "};") || strings.HasSuffix(trimmed, "]")) &&
-				!strings.Contains(trimmed, "for ") && !strings.Contains(trimmed, "if ") {
-				flushCode()
+			braceDepth += strings.Count(trimmed, "{") - strings.Count(trimmed, "}")
+			if braceDepth <= 0 && (strings.HasSuffix(trimmed, "};") || strings.HasSuffix(trimmed, "}") || strings.HasSuffix(trimmed, ";")) {
+				if !hasNextCode(i) {
+					flushCode()
+				}
 			}
 			continue
 		}
 
-		// Check for sub-questions like a) or 6.1.
+		// Check for sub-questions like a) or a. or 6.1.
 		if subMatch := subRegex.FindStringSubmatch(trimmed); len(subMatch) > 2 {
 			flushSub()
 			currentSubLabel = subMatch[1]
@@ -125,14 +202,18 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 		}
 
 		if currentSubLabel != "" {
-			// Continuation of sub-task
 			currentSubText = append(currentSubText, trimmed)
 			continue
 		}
 
 		// Normal paragraph
-		pText := formatMathHTML(trimmed)
-		sb.WriteString(fmt.Sprintf(`<p style="line-height:1.65;margin:6px 0;color:#1e293b;">%s</p>`, pText))
+		pText := processContentWithTables(trimmed)
+		pText = formatMathHTML(pText)
+		if strings.HasPrefix(pText, "<div style=\"overflow-x:auto") {
+			sb.WriteString(pText)
+		} else {
+			sb.WriteString(fmt.Sprintf(`<p style="line-height:1.65;margin:6px 0;color:#1e293b;">%s</p>`, pText))
+		}
 	}
 	flushCode()
 	flushSub()

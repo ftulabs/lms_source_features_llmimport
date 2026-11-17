@@ -88,13 +88,57 @@ func processContentWithTables(text string) string {
 	})
 }
 
+func unwrapAndCleanLines(raw string) []string {
+	subRegex := regexp.MustCompile(`(?i)^([a-z][\.\)]|\d+\.\d+\.?)\s*(.*)`)
+	codeStartRegex := regexp.MustCompile(`(?i)(^struct\s+\w+|^typedef\s+|^#include|^class\s+\w+|def\s+\w+\(|^\w+\s*=\s*[\{\[])`)
+
+	rawLines := strings.Split(raw, "\n")
+	var lines []string
+	for _, l := range rawLines {
+		t := strings.TrimSpace(l)
+		if t == "" {
+			continue
+		}
+		if len(lines) == 0 {
+			lines = append(lines, t)
+			continue
+		}
+		prev := lines[len(lines)-1]
+
+		// Is current line a new block?
+		isNewBlock := subRegex.MatchString(t) ||
+			codeStartRegex.MatchString(t) ||
+			strings.HasPrefix(t, "Input:") ||
+			strings.HasPrefix(t, "Output:") ||
+			strings.HasPrefix(t, "Ví dụ") ||
+			strings.HasPrefix(t, "Testcase") ||
+			strings.HasPrefix(t, "<fcel>") ||
+			strings.HasPrefix(t, "Size ") ||
+			strings.HasPrefix(t, "Gọi hàm")
+
+		// Does prev end with sentence punctuation?
+		endsPunct := strings.HasSuffix(prev, ".") || strings.HasSuffix(prev, "!") || strings.HasSuffix(prev, "?") || strings.HasSuffix(prev, "};") || strings.HasSuffix(prev, "}")
+
+		// If prev ended with colon, check if t is a continuation like "Vừa phải ; ..."
+		prevEndsColon := strings.HasSuffix(prev, ":")
+		isThresholdContinuation := prevEndsColon && (strings.HasPrefix(t, "Vừa phải") || strings.HasPrefix(t, "Sang chảnh") || strings.HasPrefix(t, "Tiết kiệm") || strings.HasPrefix(t, "trên ") || strings.HasPrefix(t, "dưới "))
+
+		if !isNewBlock && (!endsPunct || isThresholdContinuation) {
+			lines[len(lines)-1] = prev + " " + t
+		} else {
+			lines = append(lines, t)
+		}
+	}
+	return lines
+}
+
 func formatQuestionBodyHTML(title string, grade float64, rawContent string) string {
 	var sb strings.Builder
 
 	// Header Card with Title and Grade Badge
 	sb.WriteString(fmt.Sprintf(
-		`<div style="font-size:1.15em;font-weight:600;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin-bottom:12px;">`+
-			`%s <span style="font-size:0.75em;font-weight:normal;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;margin-left:8px;vertical-align:middle;">%.1f điểm</span>`+
+		`<div style="font-size:1.15em;font-weight:700;color:#1e3a8a;border-bottom:2px solid #cbd5e1;padding-bottom:6px;margin-bottom:12px;">`+
+			`%s <span style="font-size:0.75em;font-weight:600;background:#dbeafe;color:#1d4ed8;padding:2px 10px;border-radius:12px;margin-left:8px;vertical-align:middle;">%.1f điểm</span>`+
 			`</div>`,
 		title, grade,
 	))
@@ -109,7 +153,7 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 		}
 	}
 
-	lines := strings.Split(bodyText, "\n")
+	lines := unwrapAndCleanLines(bodyText)
 	var inCodeBlock bool
 	var codeBuffer []string
 	braceDepth := 0
@@ -120,7 +164,7 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 			codeText = strings.ReplaceAll(codeText, "<", "&lt;")
 			codeText = strings.ReplaceAll(codeText, ">", "&gt;")
 			sb.WriteString(fmt.Sprintf(
-				`<pre style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #3b82f6;padding:10px 14px;border-radius:6px;font-family:'Consolas','Monaco','Courier New',monospace;font-size:0.95em;line-height:1.45;overflow-x:auto;margin:10px 0;"><code>%s</code></pre>`,
+				`<pre style="background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #3b82f6;padding:10px 14px;border-radius:6px;font-family:'Consolas','Monaco','Courier New',monospace;font-size:0.95em;line-height:1.45;overflow-x:auto;margin:12px 0;"><code>%s</code></pre>`,
 				codeText,
 			))
 			codeBuffer = nil
@@ -138,7 +182,10 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 			fullSub = processContentWithTables(fullSub)
 			fullSub = formatMathHTML(fullSub)
 			sb.WriteString(fmt.Sprintf(
-				`<div style="margin:6px 0 6px 14px;line-height:1.6;"><strong style="color:#0f172a;">%s</strong> %s</div>`,
+				`<div style="display:flex;align-items:flex-start;gap:12px;margin:8px 0;padding:10px 14px;background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid #0284c7;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">`+
+					`<span style="background:#0284c7;color:#ffffff;font-weight:700;font-size:0.85em;padding:2px 8px;border-radius:4px;white-space:nowrap;margin-top:2px;">%s</span>`+
+					`<div style="line-height:1.6;color:#1e293b;flex-grow:1;">%s</div>`+
+					`</div>`,
 				currentSubLabel, fullSub,
 			))
 			currentSubLabel = ""
@@ -147,7 +194,7 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 	}
 
 	subRegex := regexp.MustCompile(`(?i)^([a-z][\.\)]|\d+\.\d+\.?)\s*(.*)`)
-	codeStartRegex := regexp.MustCompile(`(?i)(^struct\s+\w+|^typedef\s+|^#include|^class\s+\w+|def\s+\w+\()`)
+	codeStartRegex := regexp.MustCompile(`(?i)(^struct\s+\w+|^typedef\s+|^#include|^class\s+\w+|def\s+\w+\(|^\w+\s*=\s*[\{\[])`)
 
 	hasNextCode := func(idx int) bool {
 		for j := idx + 1; j < len(lines); j++ {
@@ -159,6 +206,8 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 		}
 		return false
 	}
+
+	isFirstParagraph := true
 
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
@@ -206,13 +255,30 @@ func formatQuestionBodyHTML(title string, grade float64, rawContent string) stri
 			continue
 		}
 
-		// Normal paragraph
+		// Paragraph handling
 		pText := processContentWithTables(trimmed)
 		pText = formatMathHTML(pText)
 		if strings.HasPrefix(pText, "<div style=\"overflow-x:auto") {
 			sb.WriteString(pText)
+		} else if isFirstParagraph {
+			isFirstParagraph = false
+			sb.WriteString(fmt.Sprintf(
+				`<div style="background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid #2563eb;padding:12px 16px;border-radius:6px;margin:8px 0 12px 0;">`+
+					`<div style="font-weight:700;color:#1e40af;font-size:0.85em;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">📋 Yêu cầu đề bài</div>`+
+					`<div style="font-size:1.02em;line-height:1.65;color:#1e293b;">%s</div>`+
+					`</div>`,
+				pText,
+			))
 		} else {
-			sb.WriteString(fmt.Sprintf(`<p style="line-height:1.65;margin:6px 0;color:#1e293b;">%s</p>`, pText))
+			if strings.Contains(trimmed, ";") || strings.HasPrefix(trimmed, "Size ") || strings.HasPrefix(trimmed, "Gọi hàm") {
+				sb.WriteString(fmt.Sprintf(
+					`<div style="margin:6px 0;padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3px solid #64748b;border-radius:4px;color:#334155;line-height:1.6;">`+
+						`<span style="color:#0f172a;font-weight:600;">▸</span> %s</div>`,
+					pText,
+				))
+			} else {
+				sb.WriteString(fmt.Sprintf(`<p style="line-height:1.65;margin:6px 0;color:#1e293b;">%s</p>`, pText))
+			}
 		}
 	}
 	flushCode()
@@ -380,8 +446,10 @@ func parseTextToXML(text string) string {
 					} else if strings.HasPrefix(l, "Bài ") {
 						title = l
 					} else {
-						if len(l) > 60 {
-							title = fmt.Sprintf("Câu %d: %s...", qNum, l[:57])
+						l = strings.TrimSuffix(l, ":")
+						runes := []rune(l)
+						if len(runes) > 55 {
+							title = fmt.Sprintf("Câu %d: %s...", qNum, string(runes[:52]))
 						} else {
 							title = fmt.Sprintf("Câu %d: %s", qNum, l)
 						}

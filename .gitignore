@@ -1,10 +1,13 @@
-main
-moodle-ai-import
+.venv/
 venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+dist/
+*.egg-info/
 .env
 .env.*
+!.env.example
 *.orig
 *.xml
 *.csv

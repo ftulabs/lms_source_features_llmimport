@@ -1,0 +1,378 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{Liberation Serif}
+\setsansfont{Liberation Sans}
+\setmonofont[Scale=0.88]{Liberation Mono}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\emergencystretch=2.2em
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!60!black
+}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+  \fancyfoot[L]{\footnotesize Preprint.}
+  \fancyfoot[C]{\thepage}
+}
+
+\begin{document}
+\thispagestyle{firstpage}
+
+% NeurIPS-style double-rule title block
+\begin{center}
+  \rule{\textwidth}{3.5pt}\\[10pt]
+  {\LARGE\bfseries Code-First, CPU-Offloaded Exam Digitization:\\[3pt]
+  A Modular Distributed Pipeline for Validated Moodle XML Export\par}
+  \vspace{8pt}
+  \rule{\textwidth}{1pt}
+  \vspace{14pt}
+
+  {\setlength{\tabcolsep}{5pt}\begin{tabular}{@{}ccc@{}}
+    \textbf{Nguyễn Tuấn Kiệt} & \textbf{Trần Trung Nhân} & \textbf{Lê Phương Anh} \\
+    {\footnotesize Faculty of Accounting \& Auditing} & {\footnotesize College of Technology and Applied Sciences} & {\footnotesize College of Technology and Applied Sciences} \\
+    {\footnotesize Foreign Trade University} & {\footnotesize Foreign Trade University} & {\footnotesize Foreign Trade University}
+  \end{tabular}}
+
+  \vspace{10pt}
+
+  \begin{tabular}{@{}cc@{}}
+    \textbf{Minh Tran} & \textbf{Google Gemini} \\
+    {\footnotesize College of Technology and Applied Sciences} & {\footnotesize Google DeepMind} \\
+    {\footnotesize Foreign Trade University} & {}
+  \end{tabular}
+\end{center}
+
+\vspace{10pt}
+
+\begin{abstract}
+Importing existing examinations from heterogeneous formats (native and scanned PDFs, Word documents with Office Math equations, and mobile photographs) into Learning Management Systems such as Moodle remains a major operational bottleneck for university instructors. Purely rule-based converters break on scanned sheets and corrupted PDF equation layers, whereas naive vision-language pipelines monopolize scarce shared GPU capacity and hallucinate unverified answer keys. We present \texttt{llmimport}, a modular, hardware-agnostic document-to-Moodle-XML pipeline built around two design principles: \emph{code-first deterministic extraction} and \emph{opportunistic CPU offloading} across idle dual-boot computer laboratory workstations. Clean DOCX and native PDF files are processed locally with OMML-to-\LaTeX{} conversion, SHA-1 logo deduplication, and deterministic rule parsing, bypassing neural models completely when XML validation succeeds. Pages requiring visual transcription are fanned out across an OpenAI-compatible worker pool using fair per-job round-robin scheduling, pluggable health and load probes, peer retries, and sequential failover. Evaluated on a 40-node Intel Core i7-13700 CPU fleet paired with a shared 4$\times$V100 GPU server across nine diverse Vietnamese and English exams, \texttt{llmimport} achieves 100\% Moodle 4.4 XML validity across 44 canonical trials, reconciles 12/12 multiple-choice and 6/6 numerical keys on a 13-page mathematics exam, produces 0\% fabricated keys on keyless and pencil-marked exam photos, and accelerates clean exams by 1{,}567--2{,}500$\times$ over LLM-only extraction. Under a 61-page multi-teacher burst ($C=4$), fair round-robin scheduling cuts single-page photo OCR latency by 2.06$\times$ (81.6~s vs.\ 167.8~s) and end-to-end latency by 1.90$\times$ (95.7~s vs.\ 182.0~s) over FIFO at identical fleet throughput (18.7--18.8~pages/min, 2.1$\times$ the burst throughput of the 4$\times$V100 server), while surviving two unscheduled live 40-node classroom reboots to Windows with zero dropped jobs. Source code and evaluation fixtures are available at \href{https://github.com/ftulabs/lms_source_features_llmimport}{\texttt{github.com/ftulabs/lms\_source\_features\_llmimport}}.
+\end{abstract}
+
+\section{Introduction}
+Modern university teaching in computer science and data science relies heavily on Learning Management Systems (LMS) such as Moodle and automated programming graders such as CodeRunner~\cite{lobb2016coderunner}. In practice, however, faculty maintain years of legacy assessments as Microsoft Word (\texttt{.docx}) files with Office Math (OMML) formulas, PDFs exported with legacy symbol fonts, scanned paper exams, and smartphone photographs marked with handwritten student pencil notes. Manually re-keying these items into Moodle's Question Bank is tedious and error-prone.
+
+Existing institutional approaches typically fall into two brittle extremes. Lightweight script- or regex-based importers run in milliseconds on clean text PDFs, yet silently emit empty quizzes on scanned pages, break on corrupted math font layers, and misclassify question types when keywords appear incidentally in stems. Conversely, end-to-end multimodal LLM pipelines send every document page to a centralized GPU server, consuming expensive VRAM for text that Python can extract losslessly, truncating long documents, emitting malformed XML, or hallucinating answer keys when an exam contains no official key.
+
+Universities also possess an underutilized compute asset: dual-boot teaching laboratories filled with modern desktop CPUs that sit idle outside scheduled class hours, alongside a single shared GPU server that must remain responsive for interactive student and faculty AI assistants. Offloading batch document OCR from the shared GPU onto idle laboratory CPUs is attractive, but introduces concrete systems challenges: CPU vision-language decoding is memory-bandwidth bound, heterogeneous pages create severe straggler variance, concurrent uploads from multiple lecturers risk head-of-line blocking, and dual-boot classrooms can reboot en masse into Windows without warning.
+
+To address these constraints, we design, implement, and evaluate \texttt{llmimport}, a setup-agnostic exam digitization service integrated with Moodle 4.4. Specifically, we: \textbf{(1)~build a code-first modular ingestion pipeline} with per-format handlers (\texttt{docx}, \texttt{pdf}, \texttt{image}, \texttt{text}), per-page equation corruption detection, repeated-logo deduplication, and deterministic rule parsing that invokes neural models only when rule extraction cannot satisfy strict Moodle XML validation; \textbf{(2)~introduce a hardware-agnostic CPU/GPU hybrid orchestrator} using fair per-job round-robin scheduling, pluggable readiness probes (\texttt{auto}, \texttt{openai}, \texttt{llamacpp}, \texttt{vllm}, \texttt{none}), peer retries, and non-racing bidirectional failover; \textbf{(3)~achieve high-fidelity academic structuring with zero key hallucination} via cross-chunk section carry-over, compact JSON-first extraction, cross-chunk-only continuation merging, and deterministic XML rendering and validation; and \textbf{(4)~report a comprehensive campus-scale empirical evaluation} spanning a nine-model CPU-only OCR benchmark (including Intel P/E-core thread pinning), 44 canonical hybrid-vs.-monolithic trials with GPU telemetry, strong-scaling curves, multi-teacher fairness sweeps, ablations, and live 40-node classroom reboot failover.
+
+\section{Related Work}
+
+\subsection{Neural Document OCR and Academic Parsing}
+End-to-end OCR models such as Nougat~\cite{blecher2023nougat} and olmOCR~\cite{poznanski2025olmocr} demonstrated that vision-language models (VLMs) can transcribe dense scientific PDFs, equations, and tables directly into Markdown and \LaTeX{}. Recent general-purpose multimodal models such as Qwen2.5-VL~\cite{bai2025qwen25vl} and Qwen3~\cite{yang2025qwen3} achieve strong multilingual fidelity across Latin scripts, Vietnamese diacritics, mathematical notation, and source code. Our work complements these models by avoiding unnecessary VLM calls on extractable documents and by characterizing compact quantized VLMs running strictly on commodity desktop CPUs via \texttt{llama.cpp}~\cite{llamacpp}.
+
+\subsection{LMS Assessment Authoring and Validation}
+Moodle's native XML import format~\cite{moodle_xml_docs} supports rich question types (\texttt{multichoice}, \texttt{ddwtos}, \texttt{numerical}, \texttt{essay}, and \texttt{coderunner}~\cite{lobb2016coderunner}) alongside base64-encoded media referenced via \texttt{@@PLUGINFILE@@}. Letting an LLM emit raw Moodle XML directly frequently breaks CDATA escaping, legal Moodle fractional grades, drag-and-drop placeholder bounds, and media references. \texttt{llmimport} restricts the LLM strictly to a compact intermediate JSON schema and delegates all XML synthesis and referential validation to deterministic Python code.
+
+\subsection{Distributed Inference and Fair Queueing}
+High-throughput GPU serving engines such as vLLM~\cite{kwon2023vllm} excel at batched multi-user inference, whereas distributed batch OCR over slower CPU workers exhibits classic straggler limits described by Amdahl's Law~\cite{amdahl1967validity} and tail-latency amplification~\cite{dean2013tail}. Drawing on Fair Queueing~\cite{demers1989fair} and Deficit Round-Robin~\cite{shreedhar1996drr}, our worker pool schedules pages round-robin by job identifier so a single-page photo upload never stalls behind a 30-page scanned exam.
+
+\section{System Architecture}
+Figure~\ref{fig:arch} illustrates the five-stage \texttt{llmimport} pipeline. The service is stateless and runs as a lightweight container alongside Moodle, interacting with inference backends strictly through standard OpenAI-compatible HTTP APIs. Vendor-specific request extensions (such as thinking toggles or repetition penalties) are never hardcoded and are passed only via operator-configured JSON (\texttt{LLMIMPORT\_*\_EXTRA\_BODY}).
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=7mm and 8mm,
+  box/.style={rectangle, rounded corners=3pt, draw=black!75, fill=blue!5, thick, minimum height=10mm, minimum width=25mm, align=center, font=\small},
+  stage/.style={rectangle, rounded corners=3pt, draw=black!75, fill=green!7, thick, minimum height=10mm, minimum width=26mm, align=center, font=\small},
+  worker/.style={rectangle, rounded corners=3pt, draw=black!75, fill=orange!10, thick, minimum height=9mm, minimum width=27mm, align=center, font=\small},
+  gpu/.style={rectangle, rounded corners=3pt, draw=black!75, fill=purple!8, thick, minimum height=10mm, minimum width=28mm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.4mm]}, thick}
+]
+  \node[box] (in) {Upload\\{\scriptsize PDF / DOCX / Img / Txt}};
+  \node[stage, right=of in] (ing) {Stage 1: Ingest\\{\scriptsize Python-first routing,}\\{\scriptsize OMML, logo dedup}};
+  \node[worker, above right=5mm and 9mm of ing] (ocr) {Stage 2: Vision OCR\\{\scriptsize Fair-RR WorkerPool}\\{\scriptsize ($K$ CPU nodes)}};
+  \node[stage, below right=5mm and 9mm of ocr] (rule) {Stage 3: Rule Parser\\{\scriptsize OCR normalize +}\\{\scriptsize deterministic parse}};
+  \node[gpu, above right=5mm and 9mm of rule] (llm) {Stage 4: LLM Parser\\{\scriptsize Shared GPU primary}\\{\scriptsize (CPU failover)}};
+  \node[box, below right=5mm and 9mm of llm] (xml) {Stage 5: Exporter\\{\scriptsize Moodle 4.4 XML +}\\{\scriptsize strict validator}};
+
+  \draw[arr] (in) -- (ing);
+  \draw[arr] (ing) |- node[above, pos=0.64, font=\scriptsize] {scanned / math / figs} (ocr);
+  \draw[arr] (ing) -- node[below, font=\scriptsize] {clean text / DOCX} (rule);
+  \draw[arr] (ocr) -| (rule);
+  \draw[arr] (rule) -- node[below, font=\scriptsize] {valid XML (0 LLM calls)} (xml);
+  \draw[arr] (rule) |- node[above, pos=0.72, font=\scriptsize] {complex / multi-section} (llm);
+  \draw[arr] (llm) -| (xml);
+\end{tikzpicture}%
+}
+\caption{Overview of the five-stage \texttt{llmimport} architecture. Clean documents bypass both distributed OCR and GPU structuring; only scanned or equation-corrupted pages enter the CPU worker pool, and only documents that deterministic rule parsing cannot validate escalate to the primary GPU LLM.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Stage 1: Extensible Python-First Ingestion}
+An extension registry dispatches inputs to format-specific handlers. For \texttt{.docx}, \texttt{python-docx}\footnote{\url{https://github.com/python-openxml/python-docx}} extracts paragraphs, tables, OMML equations converted deterministically into MathJax \LaTeX{}, instructor answer highlights (colored, underlined, or highlighted runs encoded as \texttt{[MARKED:...]}), and embedded media. For \texttt{.pdf}, PyMuPDF\footnote{\url{https://github.com/pymupdf/PyMuPDF}} inspects each page individually: pages with clean text stay on the \texttt{native\_text} route, pages with Private Use Area (PUA) glyph ratios above $0.4\%$ or dangling equation lines route to \texttt{hybrid\_ocr} (carrying the raw text as a hint), and image-only scans route to \texttt{full\_ocr}. Repeated header/footer logos appearing across $\ge 3$ pages are eliminated via SHA-1 image hashing, and non-trivial vector drawing clusters are cropped as standalone figure PNGs.
+
+\subsection{Stage 2: Fair Distributed Vision Pool and Figure Handler}
+Queued OCR pages and figure crops are dispatched by \texttt{WorkerPool} across $K$ configured worker endpoints. Before assigning a task, the pool checks a pluggable \texttt{WorkerProbe} distinguishing three states: \texttt{idle}, \texttt{busy} (skipped without penalty), and \texttt{unhealthy} (placed on cooldown). Tasks are queued per \texttt{job\_id} and popped round-robin so short photo uploads interleave immediately ahead of multi-page PDFs. Mid-flight errors exclude the failing worker and retry on a healthy peer; failover to the secondary GPU endpoint occurs strictly when zero healthy workers remain, never racing both simultaneously. Figure crops are classified via JSON schema to discard decorative emblems, inline pure equation images as \LaTeX{}, and embed diagrams and charts.
+
+\subsection{Stage 3: Deterministic Normalization and Rule Parsing}
+Worker pages are stitched in order $1 \dots P$ in plain Python and normalized to uniform Markdown and MathJax delimiters (protecting fenced code blocks). The rule-based parser then extracts unambiguous multiple-choice, drag-and-drop (\texttt{ddwtos}), and CodeRunner problems, including sample testcase tables or blocks and trailing Python code solution appendices, and renders and validates the resulting Moodle XML. If validation succeeds, the pipeline returns immediately with zero LLM calls.
+
+\subsection{Stage 4: Structured LLM Extraction with Context Carry-Over}
+Documents containing multi-section structures, prose answer keys, or open-ended multi-part questions escalate to the primary LLM over page-aligned chunks (default 6{,}000 characters). Rather than emitting raw Moodle XML, both Stage~3 and Stage~4 populate the compact intermediate question schema summarized in Table~\ref{tab:schema}. Two extraction refinements proved critical for accuracy and latency:
+\begin{itemize}
+  \item \emph{Cross-chunk section carry-over:} While building chunks, the chunker tracks active section headers (\texttt{PHẦN I/II/III}, \texttt{PART I/II/III}, \texttt{ĐÁP ÁN}, \texttt{ANSWER KEY}) and prepends explicit context banners to continuation chunks so worked-solution appendices reconcile accurately with earlier questions.
+  \item \emph{Compact JSON-first extraction with cross-chunk-only merging:} In \texttt{auto} mode, the extractor requests minified \texttt{json\_object} output before falling back to strict \texttt{json\_schema}, avoiding vLLM xgrammar whitespace-loop overhead. Adjacent question continuations are merged strictly across chunk boundaries (\texttt{prev\_chunk < cur\_chunk}) using normalized numeric/alphabetic identifiers. If the primary GPU endpoint fails, chunks fail over sequentially to idle pool workers.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Intermediate structured question schema produced by Stages~3 and~4 prior to deterministic Moodle XML synthesis.}
+\label{tab:schema}
+\scriptsize
+\begin{tabular}{@{}lp{0.72\textwidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Description} \\
+\midrule
+\texttt{qtype} & Canonical Moodle question type: \texttt{multichoice}, \texttt{ddwtos}, \texttt{numerical}, \texttt{essay}, or \texttt{coderunner}. \\
+\texttt{name} & Short normalized question title (e.g., \texttt{Question 1}, \texttt{Problem A}). \\
+\texttt{question\_text} & Stem in Markdown with MathJax \LaTeX{}, fenced code blocks, OTSL/Markdown tables, and \texttt{@@PLUGINFILE@@} image placeholders. \\
+\texttt{options} & Answer choices for \texttt{multichoice} with explicit nullable \texttt{is\_correct} flag (remains \texttt{null} when no official key exists, preventing key hallucination). \\
+\texttt{accepted\_answers} & Exact numeric values and tolerances for \texttt{numerical} items reconciled from official answer keys. \\
+\texttt{drag\_groups} & Ordered drag-and-drop tokens and placeholder indices (\texttt{[[1]]}, \texttt{[[2]]}, \dots) for \texttt{ddwtos}. \\
+\texttt{coderunner} & Programming language, sample input/output testcases, and optional reference solution appendix. \\
+\texttt{general\_feedback} & Worked solution or instructor explanation reconciled across pages and solution sections. \\
+\texttt{figure\_refs} & Verified figure identifiers linked to base64-encoded PNG payloads extracted in Stage~1/2. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stage 5: Deterministic Moodle 4.4 XML Exporter and Validator}
+The exporter deterministically generates UTF-8 Moodle 4.4 XML from the validated schema with safe CDATA escaping, MathJax HTML, Markdown and OTSL table rendering, localized review banners (split into \texttt{locales/en.json} and \texttt{locales/vi.json}), and base64 \texttt{<file>} attachments. A strict validator verifies XML syntax, legal Moodle fractional grades, drag-and-drop placeholder ranges, and bidirectional \texttt{@@PLUGINFILE@@} media integrity, with a deterministic pre-render sanitizer handling rare semantic edge cases (e.g., downgrading single-option MCQs to essays).
+
+\section{Analytical Model of Distributed Page-Level OCR}
+Let a document contain $P_{\text{ocr}} \le P$ pages requiring OCR, with single-worker execution times $t_1, \dots, t_{P_{\text{ocr}}}$ and $K$ identical CPU workers each serving one vision slot. Because vision pages are independent at OCR time, fanning pages out across $K$ workers yields wall time bounded below by both total work per worker and the single slowest (straggler) page:
+\begin{equation}
+  T_{\text{OCR}}(P_{\text{ocr}}, K) \;\ge\; \max\!\left(\frac{1}{K}\sum_{p=1}^{P_{\text{ocr}}} t_p,\;\; \max_{1 \le p \le P_{\text{ocr}}} t_p\right).
+  \label{eq:wave}
+\end{equation}
+When $K \ge P_{\text{ocr}}$, all pages execute in a single parallel wave and wall time collapses to the straggler latency $\max_p t_p$, establishing an Amdahl speedup ceiling $S_{\max} = \left(\sum_p t_p\right) / \max_p t_p$. Importantly, splitting at \emph{page boundaries} rather than \emph{question boundaries} avoids cross-page question fragmentation during OCR; questions spanning two pages are reconstructed deterministically after stitching all transcribed pages $1 \dots P$ in order.
+
+Under concurrent arrivals of $C$ teacher jobs (for example, $H$ heavy $m$-page scans and $L$ single-page photos), a global FIFO queue forces a single-page photo arriving behind $H$ scans to wait up to $\lceil H m / K \rceil$ waves before starting. By contrast, per-job round-robin dispatches one page from each active job per scheduling cycle, bounding a 1-page photo's wait to at most $O(1)$ wave as long as $C \le K$.
+
+\section{Experimental Setup}
+
+\subsection{Hardware Testbed}
+Experiments ran on production campus infrastructure at Foreign Trade University:
+\begin{itemize}
+  \item \textbf{CPU Worker Fleet ($K \le 40$):} Forty dual-boot laboratory desktops (\texttt{x-41}--\texttt{x-80}), each equipped with an Intel Core i7-13700 (8 performance cores + 8 efficiency cores, 24 hardware threads), 16~GB dual-channel DDR4-3200 RAM, and no discrete GPU, serving quantized \texttt{Qwen3.5-4B} (\texttt{UD-Q4\_K\_XL} + \texttt{mmproj-F16}) via \texttt{llama-server} in Docker.
+  \item \textbf{Shared GPU Server (\texttt{ml}):} One server with $4\times$ NVIDIA Tesla V100-SXM2 (32~GB each) serving \texttt{Qwen3.8-27B} (NVFP4, tensor parallelism 4) via vLLM 1.5.1.
+  \item \textbf{Orchestrator:} Stateless Python 3.11 service communicating over campus LAN/Tailscale.
+\end{itemize}
+
+\subsection{Evaluation Corpus}
+Table~\ref{tab:corpus} summarizes the nine real and synthetic Vietnamese and English examination files used for accuracy, latency, ablation, and failover testing (published under \texttt{tests/fixtures/}\footnote{\url{https://github.com/ftulabs/lms_source_features_llmimport/tree/lms-4.4/tests/fixtures}}), together with the multi-page 150-DPI rasterized bundles constructed from these pages for scaling and multi-teacher concurrency sweeps.
+
+\begin{table}[t]
+\centering
+\caption{Evaluation corpus filenames and concise abstracts of their contents.}
+\label{tab:corpus}
+\scriptsize
+\begin{tabular}{@{}lp{0.68\textwidth}@{}}
+\toprule
+\textbf{Filename} & \textbf{Abstract of Contents} \\
+\midrule
+\texttt{de\_mix\_test.pdf} & 2-page clean native Vietnamese exam containing 1 multiple-choice, 1 drag-and-drop (\texttt{ddwtos}), and 1 CodeRunner problem with embedded keys. \\
+\texttt{De\_Thi\_Cua\_Toi.pdf} & 2-page clean native Vietnamese mixed-type exam containing 1 multiple-choice, 1 drag-and-drop, and 1 CodeRunner item with answer keys. \\
+\texttt{de\_ck\_tv.pdf} & 3-page native Vietnamese Python final exam containing 6 CodeRunner problems with sample testcase blocks and a trailing Python code solution appendix. \\
+\texttt{rich\_exam.docx} & 1-page synthetic Word exam with Office Math (OMML) equations, red-highlighted answer keys, mixed question types (MCQ, \texttt{ddwtos}, CodeRunner), and an embedded parabola figure. \\
+\texttt{scanned\_2page\_mix.pdf} & 2-page rasterized exam containing 1 keyed multiple-choice item, 1 drag-and-drop item, and 1 CodeRunner task requiring full-page OCR. \\
+\texttt{dethidsa.jpg} & 1-page smartphone photograph of a Vietnamese Data Structures and Algorithms exam containing C++ \texttt{struct} code, 3 tables, and 2 keyless essay questions. \\
+\texttt{geo.png} & 1-page smartphone photograph of a 2024 Vietnamese national geography exam with diagonal URL watermarks, handwritten student pencil circles, 12 keyless MCQs, and an 8-cell GDP table. \\
+\texttt{dethitoan.pdf} & 13-page Vietnamese national mathematics exam (22 questions across 3 sections: 12 MCQ, 4 essay/true-false, 6 numerical) with 11 equation-corrupted pages and 7 worked-solution pages. \\
+\texttt{icpc.pdf} & 33-page English ICPC programming contest booklet containing 14 algorithmic problems (A--N), 15 vector and raster diagrams, and 33 repeated header logos. \\
+\texttt{scanned\_\{20,30,40\}p.pdf} & 20-, 30-, and 40-page 150-DPI rasterized exam bundles assembled from the real corpus pages for strong-scaling (Run~2) and multi-teacher concurrency (Run~3) sweeps. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experiments}
+
+\subsection{CPU-Only OCR Model Selection and Hybrid Core Pinning}
+\paragraph{Model Selection.}
+Before deploying fleet-wide, we evaluated nine quantized VLM configurations on a single i7-13700 node across three representative hard pages (\texttt{dethidsa.jpg}, \texttt{geo.png}, and page~1 of \texttt{dethitoan.pdf}). Figure~\ref{fig:models} summarizes the latency-quality trade-off. Sub-1.5B OCR models (\texttt{Xiaomi-OCR-0}, \texttt{PaddleOCR-VL-1.5}, \texttt{MiniCPM-OCR-1.0}, \texttt{GLM-OCR}) decode in 25--50~s/page but suffer broken Vietnamese diacritics, broken \LaTeX{} fractions, Chinese character leaks, or flattened tables. Among 4--5B models, \texttt{OCRia-1} (5.17B Q8) turned student pencil marks on \texttt{geo.png} into false answer keys and corrupted two GDP cells; \texttt{NuExtract3} hallucinated Vietnamese place names; \texttt{Chandra-2-MTP} produced accurate math and layout bounding boxes but emitted verbose HTML that hit the 2{,}048-token cap on dense pages. \texttt{Qwen3.5-4B-UD-Q4\_K\_XL} with multi-token prediction (MTP) achieved exact Vietnamese diacritics, \LaTeX{}, C++ syntax, and 8/8 GDP cells while ignoring watermarks and pencil circles.
+
+\paragraph{Hybrid P/E-Core Thread Pinning.}
+On hybrid Intel P/E-core CPUs with dual-channel DDR4-3200 memory ($\approx 42$~GB/s), spawning 16 threads across both P- and E-cores causes slower E-cores to stall synchronization barriers while saturating memory bandwidth. Pinning \texttt{llama-server} strictly to the 8 P-cores (\texttt{taskset -c 0-15 -t 8 -tb 8}) reduced wall time by \textbf{24\%} (from 81--121~s to 68--91~s/page) and increased decode speed by \textbf{+42\%} (14.4 to 18.9--20.8~tok/s). Live fleet containers remained at their unmodified production setting (\texttt{-t 16}) during the cluster experiments below, making our fleet wall times conservative.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_cpu_ocr_models.pdf}
+  \caption{CPU-only OCR latency and extraction fidelity on a single Intel Core i7-13700 across three exam pages (\texttt{dethidsa.jpg}, \texttt{geo.png}, \texttt{dethitoan.pdf} p.~1). Pinning \texttt{Qwen3.5-4B} to 8 P-cores cuts latency by 24\%.}
+  \label{fig:models}
+\end{figure}
+
+\subsection{Canonical End-to-End Accuracy, Latency, and GPU Offload}
+\paragraph{Results.}
+Table~\ref{tab:run1} and Figure~\ref{fig:run1} compare the hybrid distributed pipeline (40$\times$ CPU \texttt{Qwen3.5-4B} for OCR/figures + \texttt{ml} \texttt{Qwen3.8-27B} for Stage 4) against monolithic execution on \texttt{ml} across 44 repeated trials ($N=3$ on fast files, $N=2$ on heavy files). Every single trial (\textbf{44/44}) produced strictly valid Moodle 4.4 XML.
+
+\begin{table}[t]
+\centering
+\caption{Canonical Run~1 results comparing Hybrid (40$\times$ CPU fleet + GPU Stage~4) vs.\ Monolithic GPU (\texttt{ml}, 4$\times$V100). All 44/44 runs produced valid Moodle 4.4 XML.}
+\label{tab:run1}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccrrrrrr@{}}
+\toprule
+\textbf{Dataset} & \textbf{Method} & \textbf{Qs (Figs)} & \textbf{Keys / FP} & \textbf{OCR (s)} & \textbf{Fig (s)} & \textbf{LLM (s)} & \textbf{Total (s)} & \textbf{GPU Avg} \\
+\midrule
+\multicolumn{9}{c}{\textbf{Hybrid Mode (40$\times$ CPU Fleet OCR + GPU Stage~4)}} \\
+\midrule
+\texttt{de\_mix\_test.pdf} (2p) & Rule & 3 (0) & 1/1 & 0.0 & 0.0 & 0.0 & \textbf{0.003} & n/a \\
+\texttt{De\_Thi\_Cua\_Toi.pdf} (2p) & Rule & 3 (0) & 1/1 & 0.0 & 0.0 & 0.0 & \textbf{0.003} & n/a \\
+\texttt{rich\_exam.docx} (1p) & Rule & 3 (1) & 1/1 & 0.0 & 9.4 & 0.0 & 9.36 & n/a \\
+\texttt{de\_ck\_tv.pdf} (3p) & Rule & 6 (0) & 0/0 & 0.0 & 26.6 & 0.0 & 26.68 & n/a \\
+\texttt{scanned\_2page\_mix.pdf} & LLM & 3 (0) & 1/1 & 57.4 & 0.0 & 6.4 & 63.98 & 45.1\% \\
+\texttt{dethidsa.jpg} (1p) & LLM & 2 (0) & 0\% FP & 80.0 & 0.0 & 9.4 & 89.49 & \textbf{12.7\%} \\
+\texttt{geo.png} (1p, 8/8 GDP) & LLM & 12 (0) & 0\% FP & 99.0 & 0.0 & 25.7 & 124.77 & \textbf{42.8\%} \\
+\texttt{dethitoan.pdf} (13p) & LLM & 22 (1) & 12/12, 6/6 & 135.0 & 22.3 & 75.1 & 233.31 & 80.9\% \\
+\texttt{icpc.pdf} (33p) & LLM & 14 (14) & n/a & 0.0 & 20.3 & 69.3 & 90.67 & 96.9\% \\
+\midrule
+\multicolumn{9}{c}{\textbf{Monolithic GPU Baseline (\texttt{ml}, 4$\times$V100)}} \\
+\midrule
+\texttt{scanned\_2page\_mix.pdf} & Rule & 3 (0) & 1/1 & 5.9 & 0.0 & 0.0 & 6.11 & 90.2\% \\
+\texttt{dethidsa.jpg} (1p) & LLM & 2 (0) & 0\% FP & 12.5 & 0.0 & 12.5 & 25.04 & 96.1\% \\
+\texttt{geo.png} (1p, 8/8 GDP) & Rule & 12 (0) & 0\% FP & 21.1 & 0.0 & 0.0 & 21.12 & 98.2\% \\
+\texttt{dethitoan.pdf} (13p) & LLM & 22 (3) & 12/12, 6/6 & 118.9 & 7.2 & 66.2 & 193.51 & 98.5\% \\
+\texttt{icpc.pdf} (33p) & LLM & 14 (13) & n/a & 0.0 & 12.4 & 72.2 & 85.67 & 93.7\% \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\paragraph{Analysis.}
+Three findings stand out. First, accuracy parity is complete: on \texttt{dethitoan.pdf}, cross-chunk section carry-over closed key reconciliation from 6/12 MCQ and 2/6 numerical to \textbf{12/12 MCQ and 6/6 numerical} across all four repeats, while compact \texttt{json\_object}-first extraction reduced \texttt{geo.png} Stage~4 latency from 45.55~s to 25.46~s ($1.79\times$, $-40\%$ tokens) with 0\% fabricated pencil keys and 8/8 exact GDP cells. Second, on multi-page scans (\texttt{dethitoan.pdf}), 11-page CPU fan-out (135.0~s) nearly matches the 4$\times$V100 server (118.9~s) while relieving the GPU of nearly two minutes of 98.5\%-saturated vision inference. Third, on single-page photos, offloading OCR slashes mean shared GPU utilization from 96--98\% down to 12.7--42.8\%, preserving headroom for interactive Moodle Assistant chat.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig_hybrid_vs_monolithic.pdf}
+  \caption{Run~1 comparison of (a)~end-to-end latency and (b)~shared 4$\times$V100 GPU utilization between monolithic GPU execution and hybrid CPU-fleet offloading.}
+  \label{fig:run1}
+\end{figure}
+
+\subsection{Strong Scaling, Straggler Ceiling, and KV-Cache Reuse}
+Figure~\ref{fig:scaling} presents strong scaling of Stage~2 OCR across \texttt{scanned\_20p.pdf} and \texttt{scanned\_40p.pdf}. On a direct $K=1$ four-page validation slice, a single i7-13700 achieves 0.78~pages/min (min/median/max 55.7/70.7/109.1~s). Scaling \texttt{scanned\_20p.pdf} ($T_1 = 1{,}490.1$~s sum of isolated cold page times at $K=20$) cuts wall time from 598.8~s ($K=2$) to 110.1~s ($K=16$) and 155.5~s ($K=20$, bounded by a 155.3~s straggler page). Scaling \texttt{scanned\_40p.pdf} ($T_1 = 1{,}988.4$~s at $K=40$) reaches 22.00~pages/min at $K=32$ (109.1~s) and $14.28\times$ speedup at $K=40$ (139.2~s, 40/40 unique workers, straggler 138.2~s), directly confirming Equation~\eqref{eq:wave}: once $K \ge P_{\text{ocr}}$, wall time hits the single-page straggler floor.
+
+We also uncovered an important measurement artifact in \texttt{llama-server}: consecutive sweeps over identical pages trigger KV-cache prefix reuse on repeated \texttt{(worker, page)} assignments (4--5$\times$ faster prefill on warm slots), producing apparent super-linear efficiency ($>100\%$) on intermediate $K$ values. To eliminate this bias in all multi-teacher concurrency experiments (Section~\ref{sec:fairness}), we prepend a unique per-session nonce to the OCR system prompt.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig_strong_scaling.pdf}
+  \caption{Strong scaling of distributed CPU OCR across 20- and 40-page scanned exams, showing (a)~wall time converging to the single-page straggler ceiling and (b)~aggregate fleet throughput.}
+  \label{fig:scaling}
+\end{figure}
+
+\subsection{Multi-Teacher Fairness and Real-World Classroom Failover}
+\label{sec:fairness}
+\paragraph{Fair-RR vs.\ FIFO under Concurrent Load.}
+To evaluate concurrent multi-teacher arrivals without KV-cache contamination, we launched a $C=4$ mixed burst consisting of two 30-page scanned PDFs (60 OCR pages started at $t=0$), followed 0.25~s later by one single-page smartphone exam photo (\texttt{dethidsa.jpg}) and one clean native PDF (\texttt{de\_mix\_test.pdf}), comparing Fair Round-Robin against an identical global FIFO baseline on all 40 live CPU workers.
+
+Under \textbf{Fair Round-Robin}, the 61-page burst completed in 195.97~s (\textbf{18.68~pages/min}, 0 retries, 0 fallbacks, 100\% valid), with the 1-page photo completing OCR in \textbf{81.61~s} and end-to-end XML export in \textbf{95.71~s} (single-wave execution, zero head-of-line blocking) and the native PDF completing in \textbf{0.01~s}. Under \textbf{FIFO} on the same 40 workers, total wall time and aggregate throughput were nearly identical (194.63~s, \textbf{18.80~pages/min}, 0 retries, 0 fallbacks), yet the 1-page photo stalled behind the 60 queued bulk pages, inflating photo OCR latency by \textbf{2.06$\times$} to \textbf{167.77~s} and end-to-end latency by \textbf{1.90$\times$} to \textbf{181.96~s} (Figure~\ref{fig:fair_ablation}a).
+
+\paragraph{Live Classroom Reboots and Cost-Efficiency Analysis.}
+During our multi-day laboratory evaluation, two unscheduled classroom dual-boot transitions rebooted all 40 laboratory desktops into Windows mid-experiment: once at the start of a $C=4$ (61-page) burst and once during a $C=8$ (64-page) burst. In both events, \texttt{WorkerPool} detected all 40 worker failures, retried queued pages, and failed over every page mid-flight onto \texttt{ml} (4$\times$V100), finishing with \textbf{100\% XML validity and zero dropped jobs} in \textbf{411.02~s} (\textbf{8.90~pages/min}, 1-page photo 373.52~s) at $C=4$ and \textbf{441.88~s} (\textbf{8.69~pages/min}) at $C=8$. From a campus resource-efficiency standpoint, repurposing 40 already-purchased idle desktop CPUs delivers \textbf{2.10--2.16$\times$ higher burst OCR throughput} than a dedicated 4$\times$V100 server at zero additional GPU capital cost, while reclaiming 55--87\% of GPU utilization on single-page uploads.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig_fairness_and_ablation.pdf}
+  \caption{(a)~Single-page photo OCR and end-to-end latency under a $C=4$ (61-page) mixed burst comparing Fair-RR and FIFO on 40 CPUs against live 40-node failover onto 4$\times$V100, and (b)~code-first and rule-parser latency ablation (log scale).}
+  \label{fig:fair_ablation}
+\end{figure}
+
+\subsection{Ablations: Code-First Parsing and Stage-4 Model Sizing}
+\paragraph{Code-First Ablation.}
+When deterministic rule parsing is disabled (\texttt{enable\_rule\_parser=False}), total latency increased from 0.003~s to 4.70--5.01~s on \texttt{de\_mix\_test.pdf} ($1{,}567$--$1{,}670\times$), from 0.003~s to 7.50--7.58~s on \texttt{De\_Thi\_Cua\_Toi.pdf} ($2{,}500\times$), from 1.69~s to 6.65~s (GPU figures) or 9.36~s to 16.9~s (CPU figures) on \texttt{rich\_exam.docx}, and from 1.70~s to 16.21~s (GPU) or 26.7~s to 41.9~s (CPU) on \texttt{de\_ck\_tv.pdf} with identical question counts and keys (Figure~\ref{fig:fair_ablation}b). Forcing full-page OCR plus LLM on \texttt{de\_ck\_tv.pdf} further inflated latency to 42.52~s on \texttt{ml} ($25.0\times$) and \textbf{130.7~s} on the CPU fleet ($76.9\times$ vs.\ GPU rule path).
+
+\paragraph{Stage-4 Model Ablation (27B GPU vs.\ 4B CPU).}
+To validate splitting vision OCR (4B on CPU) from structured JSON extraction (27B on GPU), we fed identical Stage~1--3 OCR outputs from four exams into both \texttt{ml} (\texttt{Qwen3.8-27B}) and the \texttt{x-*} fleet (\texttt{Qwen3.5-4B}). Table~\ref{tab:stage4} shows why the hybrid split is essential: on short exams (\texttt{scanned\_2page\_mix.pdf}, \texttt{dethidsa.jpg}), \texttt{Qwen3.5-4B} remains 100\% valid as a graceful GPU-outage fallback at 3.3--5.2$\times$ higher latency; however, on complex structured content it degrades sharply, dropping all 8 GDP table cells on \texttt{geo.png} (0/8 vs.\ 8/8 on 27B, 4.3$\times$ slower) and hitting the 300~s/attempt read timeout across all three retries on the dense 6{,}000-character math solution chunks of \texttt{dethitoan.pdf} (vs.\ 71.5~s and 12/12 MCQ + 6/6 numerical keys on 27B).
+
+\begin{table}[t]
+\centering
+\caption{Stage-4 model ablation on identical Stage~1--3 preprocessed inputs comparing \texttt{Qwen3.8-27B} on \texttt{ml} (4$\times$V100) against \texttt{Qwen3.5-4B} on the \texttt{x-*} CPU fleet.}
+\label{tab:stage4}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrcccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Stage-4 Backend} & \textbf{Latency (s)} & \textbf{Valid} & \textbf{Qs} & \textbf{Keys} & \textbf{FP Rate} & \textbf{GDP Cells / Note} \\
+\midrule
+\texttt{dethitoan.pdf} (13p) & \texttt{ml} (\texttt{Qwen3.8-27B}) & \textbf{71.5} & Yes & 22 & 12/12, 6/6 & n/a & All sections reconciled \\
+\texttt{dethitoan.pdf} (13p) & \texttt{x-*} (\texttt{Qwen3.5-4B}) & $>$900.0 & No & 0 & 0/0 & n/a & \texttt{ReadTimeout} ($>$300~s $\times$ 3) \\
+\texttt{geo.png} (1p) & \texttt{ml} (\texttt{Qwen3.8-27B}) & \textbf{28.9} & Yes & 12 & 0/12 & 0.0\% & \textbf{8/8} exact GDP cells \\
+\texttt{geo.png} (1p) & \texttt{x-*} (\texttt{Qwen3.5-4B}) & 124.0 & Yes & 12 & 0/12 & 0.0\% & \textbf{0/8} (dropped GDP table) \\
+\texttt{dethidsa.jpg} (1p) & \texttt{ml} (\texttt{Qwen3.8-27B}) & \textbf{9.6} & Yes & 2 & 0/0 & 0.0\% & Exact C++ structs \& tables \\
+\texttt{dethidsa.jpg} (1p) & \texttt{x-*} (\texttt{Qwen3.5-4B}) & 49.6 & Yes & 2 & 0/0 & 0.0\% & Valid failover (5.2$\times$ slower) \\
+\texttt{scanned\_2page\_mix.pdf} & \texttt{ml} (\texttt{Qwen3.8-27B}) & \textbf{6.2} & Yes & 3 & 1/1 & n/a & Exact mixed types \\
+\texttt{scanned\_2page\_mix.pdf} & \texttt{x-*} (\texttt{Qwen3.5-4B}) & 20.3 & Yes & 3 & 1/1 & n/a & Valid failover (3.3$\times$ slower) \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Bidirectional Fault-Tolerance Verification}
+Table~\ref{tab:failover} summarizes end-to-end fault-tolerance verification across synthetic faults, mid-flight HTTP~500 crashes, GPU unavailability, and live 40-node classroom Windows reboots. Every single outage scenario, in both directions between the CPU fleet and the GPU server, recovered automatically with valid Moodle 4.4 XML.
+
+\begin{table}[t]
+\centering
+\caption{Bidirectional fault-tolerance and failover verification matrix across worker and GPU outage scenarios.}
+\label{tab:failover}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrccc@{}}
+\toprule
+\textbf{Scenario} & \textbf{Workload} & \textbf{Probed Bad} & \textbf{Retries} & \textbf{Failover Target} & \textbf{Valid} & \textbf{Wall (s)} \\
+\midrule
+Dead port + mid-flight HTTP~500 & \texttt{scanned\_2page\_mix.pdf} & 1 & 1 & Peer \texttt{x-41/x-42} & Yes (3/3) & 65.1 \\
+All workers dead (synthetic) & \texttt{scanned\_2page\_mix.pdf} & 2 & 0 & GPU \texttt{ml} & Yes (3/3) & 6.3 \\
+All workers in Windows (real) & \texttt{scanned\_2page\_mix.pdf} & 2 & 0 & GPU \texttt{ml} & Yes (3/3) & 7.9 \\
+GPU \texttt{ml} down $\to$ CPU Stage~4 & \texttt{dethidsa.jpg} (1p) & 0 & 0 & CPU \texttt{x-42} & Yes (2/2) & 147.7 \\
+GPU \texttt{ml} down $\to$ CPU Stage~4 & \texttt{scanned\_2page\_mix.pdf} & 0 & 0 & CPU \texttt{x-45} & Yes (3/3) & 94.4 \\
+Live 40-node reboot ($C=4$ burst) & 61p (4 concurrent jobs) & 40 & 40 & GPU \texttt{ml} & Yes (all) & 411.0 \\
+Live 40-node reboot ($C=8$ burst) & 64p (8 concurrent jobs) & 40 & 36 & GPU \texttt{ml} & Yes (all) & 441.9 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\section{Discussion and Operational Lessons}
+Deploying \texttt{llmimport} on shared campus hardware highlighted four practical engineering lessons:
+\begin{enumerate}
+  \item \textbf{Dual-boot classrooms are preemptible compute:} Treat laboratory nodes as volatile workers that can reboot into Windows at any class boundary. Probing readiness without permanently penalizing busy nodes and falling back cleanly to the central GPU makes classroom volatility invisible to instructors.
+  \item \textbf{Keep vendor parameters out of core code:} Embedding backend-specific payload fields such as \texttt{chat\_template\_kwargs} or \texttt{llamacpp} metrics breaks portability across vLLM, Ollama, and hosted OpenAI APIs. Pushing probes and \texttt{extra\_body} behind configuration keeps the core pipeline setup-agnostic.
+  \item \textbf{Grammar-constrained decoding carries hidden latency cliffs:} Strict JSON schemas with many optional properties can induce long whitespace runs on vLLM; preferring compact \texttt{json\_object} with explicit schema instructions and deterministic Pydantic validation cut Stage~4 latency by 44\% without sacrificing structure.
+  \item \textbf{Limitations:} Very dense handwritten exams and multi-column layouts remain harder than printed scans, and single-page CPU latency (80--120~s without P-core tuning) is slower than dedicated GPU OCR for isolated one-page uploads. Enabling 8 P-core pinning fleet-wide and adding optional adaptive routing for 1-page interactive uploads are straightforward next steps.
+\end{enumerate}
+
+\section{Conclusion}
+We presented \texttt{llmimport}, a modular, code-first exam digitization pipeline that combines deterministic document parsing with opportunistic CPU-fleet offloading and strict Moodle 4.4 XML validation. By avoiding neural inference whenever code suffices, offloading batch OCR to idle laboratory CPUs with fair round-robin scheduling, and reserving shared GPU capacity for compact structured extraction, universities can deploy high-accuracy Moodle Question Bank import without purchasing additional GPUs or degrading interactive AI services. The service source code and evaluation fixtures are publicly available at \url{https://github.com/ftulabs/lms_source_features_llmimport}, with the accompanying CI/CD and Moodle integration repositories scheduled for release alongside the broader campus LMS platform.
+
+\section*{Acknowledgments}
+This work is an output of the Student Scientific Research Program ``We, i-Tech Innovators 2026'' of the College of Technology and Applied Sciences, Foreign Trade University (\emph{Đây là sản phẩm của Chương trình sinh viên NCKH We, I-tech Innovators 2026 của Trường Công nghệ và Khoa học ứng dụng, Trường Đại học Ngoại thương}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

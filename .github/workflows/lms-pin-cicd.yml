@@ -1,0 +1,43 @@
+# Pins every push on lms-4.4-staging into lms_cicd_features_llmimport/image/source.lock.
+# That commit triggers the container image build there, and Flux rolls the new tag onto
+# staging. Production is promoted by pinning a tested staging tag in the CI/CD repo.
+name: lms pin cicd
+
+on:
+  push:
+    branches: [lms-4.4-staging]
+  workflow_dispatch:
+
+concurrency:
+  group: lms-pin-cicd-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out lms_cicd_features_llmimport
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/lms_cicd_features_llmimport
+          ref: ${{ github.ref_name }}
+          # Write deploy key on lms_cicd_features_llmimport so the push triggers its build.
+          ssh-key: ${{ secrets.CICD_LOCK_DEPLOY_KEY }}
+          path: cicd
+
+      - name: Pin this commit
+        working-directory: cicd
+        run: |
+          echo "$GITHUB_SHA" > image/source.lock
+          if git diff --quiet; then echo "already pinned"; exit 0; fi
+          git config user.name lms-pin-cicd
+          git config user.email lms-pin-cicd@users.noreply.github.com
+          git commit -qam "image: pin lms_source_features_llmimport ${GITHUB_SHA::7}" \
+            -m "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+          for i in 1 2 3; do
+            git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            git pull -q --rebase origin "$GITHUB_REF_NAME"
+          done
+          exit 1

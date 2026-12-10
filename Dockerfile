@@ -1,12 +1,14 @@
-FROM golang:alpine AS builder
-WORKDIR /app
-COPY go.mod ./
-COPY main.go ./
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o moodle-ai-import main.go
+FROM python:3.11-slim
 
-FROM alpine:3.20
-RUN apk add --no-cache poppler-utils ca-certificates
 WORKDIR /app
-COPY --from=builder /app/moodle-ai-import /app/moodle-ai-import
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
+COPY pyproject.toml ./
+COPY src ./src
+
+RUN uv pip install --system --no-cache .
+
 EXPOSE 8000
-CMD ["/app/moodle-ai-import"]
+
+CMD ["uvicorn", "llmimport.server:app", "--host", "0.0.0.0", "--port", "8000"]

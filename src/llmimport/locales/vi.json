@@ -1,0 +1,37 @@
+{
+  "ai_notice": "Lưu ý: Nội dung câu hỏi được trích xuất tự động bằng AI. Giảng viên vui lòng rà soát lại (double-check) trước khi sử dụng.",
+  "question_prefix": "Câu",
+  "drag_drop_title": "Câu hỏi kéo thả điền từ",
+  "ui": {
+    "title": "Moodle AI Import",
+    "subtitle": "Tải lên đề thi PDF, DOCX, JPG, PNG, WEBP hoặc văn bản để xuất tệp Moodle XML đã kiểm tra.",
+    "category_placeholder": "Danh mục Moodle (tùy chọn, ví dụ: CuoiKy/2026)",
+    "include_notice_label": "Đính kèm cảnh báo rà soát AI",
+    "convert_button": "Chuyển đổi & Kiểm tra",
+    "download_button": "Tải xuống Moodle XML",
+    "validation_heading": "Kết quả kiểm tra",
+    "preview_heading": "Xem trước XML",
+    "processing_status": "Đang xử lý",
+    "done_status": "Hoàn tất.",
+    "error_prefix": "Lỗi",
+    "valid_badge": "HỢP LỆ",
+    "invalid_badge": "KHÔNG HỢP LỆ",
+    "questions_label": "câu hỏi",
+    "figures_label": "hình đính kèm",
+    "routes_label": "luồng xử lý",
+    "method_label": "phương thức",
+    "total_label": "tổng thời gian",
+    "errors_label": "Lỗi",
+    "warnings_label": "Cảnh báo",
+    "no_issues": "Không có lỗi hoặc cảnh báo.",
+    "truncated_preview": "... (đã rút gọn trong khung xem trước)",
+    "language_label": "Ngôn ngữ"
+  },
+  "errors": {
+    "empty_upload": "Tệp tải lên bị rỗng.",
+    "file_too_large": "Tệp vượt quá giới hạn {limit} byte.",
+    "missing_file_field": "Thiếu trường tệp tải lên ('image' hoặc 'file').",
+    "empty_raw_text": "Trường 'raw_text' không được để trống.",
+    "upstream_error": "Lỗi kết nối máy chủ AI/OCR: {detail}"
+  }
+}

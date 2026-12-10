@@ -1,0 +1,37 @@
+{
+  "ai_notice": "Note: This question was extracted automatically with AI assistance. Please double-check the wording, answer key, and grading before publishing.",
+  "question_prefix": "Question",
+  "drag_drop_title": "Drag-and-drop question",
+  "ui": {
+    "title": "Moodle AI Import",
+    "subtitle": "Upload PDF, DOCX, JPG, PNG, WEBP, or text exams to export validated Moodle XML.",
+    "category_placeholder": "Optional Moodle category (e.g. Finals/2026)",
+    "include_notice_label": "Include AI review notice",
+    "convert_button": "Convert & Validate",
+    "download_button": "Download Moodle XML",
+    "validation_heading": "Validation",
+    "preview_heading": "XML Preview",
+    "processing_status": "Processing",
+    "done_status": "Done.",
+    "error_prefix": "Error",
+    "valid_badge": "VALID",
+    "invalid_badge": "INVALID",
+    "questions_label": "questions",
+    "figures_label": "embedded figure(s)",
+    "routes_label": "routes",
+    "method_label": "method",
+    "total_label": "total",
+    "errors_label": "Errors",
+    "warnings_label": "Warnings",
+    "no_issues": "No errors or warnings.",
+    "truncated_preview": "... (truncated in preview)",
+    "language_label": "Language"
+  },
+  "errors": {
+    "empty_upload": "Uploaded file is empty.",
+    "file_too_large": "Uploaded file exceeds the {limit} byte size limit.",
+    "missing_file_field": "Missing multipart file field ('image' or 'file').",
+    "empty_raw_text": "Request body 'raw_text' must not be empty.",
+    "upstream_error": "Upstream AI/OCR backend error: {detail}"
+  }
+}

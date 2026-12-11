@@ -66,6 +66,22 @@ uv run llmimport convert path/to/exam.pdf -o exam.xml --locale en
 uv run llmimport validate exam.xml
 ```
 
+## Import Jobs API
+
+Long documents cannot be converted inside one HTTP request, because proxies such as Cloudflare
+cut requests off after 100 seconds. Clients start a job, poll its progress, and fetch the result.
+
+| Call | Purpose |
+| :--- | :--- |
+| `POST /api/v1/jobs?category=&locale=&include_ai_notice=` | Multipart field `file`. Answers `202 {"job": "<id>", "state": "queued"}` at once. |
+| `GET /api/v1/jobs/{id}` | Status: `state` (`queued`, `running`, `done`, `failed`, `cancelled`), `queue_ahead`, `elapsed_ms`, the five `stages` (`ingest`, `ocr`, `rules`, `llm`, `export`), one entry per page in `pages`, retry `events`, the `questions` found so far, and `error` or `result` when the job ends. |
+| `GET /api/v1/jobs/{id}/result` | The same JSON as `/api/v1/generate-xml-image` (`409` while running, `410` if the job failed or was cancelled). |
+| `DELETE /api/v1/jobs/{id}` | Cancel a running or queued job. |
+
+A stage that was not needed is reported as `skipped` with a `reason` (`text_layer`, `rules_complete`,
+`disabled`). Set `LLMIMPORT_API_TOKEN` to require `Authorization: Bearer <token>` on these calls.
+Jobs are kept in the memory of one replica for `LLMIMPORT_JOB_TTL_S` seconds after they finish.
+
 ## LMS Integration
 
 Kubernetes manifests and GHCR image builds live in

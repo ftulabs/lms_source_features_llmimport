@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     include_ai_notice: bool = True
     max_upload_bytes: int = 50 * 1024 * 1024
 
+    # Asynchronous import jobs. When api_token is set, /api/v1/jobs* requires it as a bearer token.
+    api_token: str = ""
+    job_concurrency: int = 2
+    job_ttl_s: float = 3600.0
+    job_max_stored: int = 100
+
     def parsed_ocr_workers(self) -> list[str]:
         if not self.ocr_workers.strip():
             return []

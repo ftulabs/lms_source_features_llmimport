@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import hmac
 import html
 import json
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Body, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 import httpx
 from pydantic import BaseModel
@@ -18,9 +19,11 @@ from .config import settings
 from .exporters import validate_moodle_xml
 from .i18n import available_locales, get_text, load_catalog, normalize_locale
 from .ingest import supported_extensions
+from .jobs import FINAL_STATES, JobManager, TooManyJobs
 from .pipeline import run_pipeline
 
 _shared_pool: WorkerPool | None = None
+_jobs: JobManager | None = None
 
 
 def _get_shared_pool() -> WorkerPool | None:
@@ -29,7 +32,7 @@ def _get_shared_pool() -> WorkerPool | None:
 
 @asynccontextmanager
 async def _lifespan(_: FastAPI):
-    global _shared_pool
+    global _shared_pool, _jobs
     _shared_pool = WorkerPool(
         worker_urls=settings.parsed_ocr_workers(),
         worker_model=settings.effective_ocr_worker_model(),
@@ -41,9 +44,13 @@ async def _lifespan(_: FastAPI):
         probe_name=settings.worker_probe,
         probe_timeout_s=settings.worker_probe_timeout_s,
     )
+    _jobs = JobManager(settings, _shared_pool)
     try:
         yield
     finally:
+        if _jobs is not None:
+            await _jobs.close()
+            _jobs = None
         if _shared_pool is not None:
             await _shared_pool.close()
             _shared_pool = None
@@ -350,3 +357,86 @@ async def generate_xml_from_text_compat(
 async def validate_xml_endpoint(xml: str = Body(..., media_type="text/plain")):
     report = validate_moodle_xml(xml)
     return JSONResponse(report.model_dump())
+
+
+# Asynchronous import jobs ----------------------------------------------------------------
+
+
+def _require_token(
+    authorization: str | None = Header(default=None),
+    accept_language: str | None = Header(default=None),
+) -> None:
+    expected = settings.api_token
+    if not expected:
+        return
+    supplied = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not hmac.compare_digest(supplied.encode(), expected.encode()):
+        locale = _resolve_locale(None, accept_language)
+        raise HTTPException(
+            status_code=401,
+            detail=get_text("errors.job_unauthorized", locale),
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+def _job_or_404(job_id: str, locale: str):
+    job = _jobs.get(job_id) if _jobs is not None else None
+    if job is None:
+        raise HTTPException(status_code=404, detail=get_text("errors.job_not_found", locale))
+    return job
+
+
+@app.post("/api/v1/jobs", status_code=202, dependencies=[Depends(_require_token)])
+async def create_job(
+    file: UploadFile = File(...),
+    category: str = Query(default="", description="Optional Moodle question bank category path"),
+    include_ai_notice: bool = Query(default=True, description="Include AI review warning banner"),
+    locale: str | None = Query(default=None, description="Output localization code (e.g. en, vi)"),
+    accept_language: str | None = Header(default=None),
+):
+    """Start an import and return at once. Poll GET /api/v1/jobs/{id} for progress."""
+    active_locale = _resolve_locale(locale, accept_language)
+    raw, filename = await _read_upload(file, active_locale)
+    extension = Path(filename).suffix.lower()
+    if extension not in supported_extensions():
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{extension}'. Supported: {', '.join(supported_extensions())}",
+        )
+    assert _jobs is not None
+    try:
+        job = _jobs.submit(raw, filename, category, include_ai_notice, active_locale)
+    except TooManyJobs:
+        raise HTTPException(status_code=503, detail=get_text("errors.job_queue_full", active_locale))
+    return JSONResponse({"job": job.id, "state": job.state}, status_code=202)
+
+
+@app.get("/api/v1/jobs/{job_id}", dependencies=[Depends(_require_token)])
+async def job_status(job_id: str, accept_language: str | None = Header(default=None)):
+    locale = _resolve_locale(None, accept_language)
+    job = _job_or_404(job_id, locale)
+    assert _jobs is not None
+    return JSONResponse(_jobs.status(job))
+
+
+@app.get("/api/v1/jobs/{job_id}/result", dependencies=[Depends(_require_token)])
+async def job_result(job_id: str, accept_language: str | None = Header(default=None)):
+    locale = _resolve_locale(None, accept_language)
+    job = _job_or_404(job_id, locale)
+    if job.state == "done" and job.payload is not None:
+        return JSONResponse(job.payload)
+    if job.state in ("failed", "cancelled"):
+        raise HTTPException(status_code=410, detail=get_text("errors.job_not_available", locale))
+    raise HTTPException(status_code=409, detail=get_text("errors.job_not_done", locale))
+
+
+@app.delete("/api/v1/jobs/{job_id}", dependencies=[Depends(_require_token)])
+async def cancel_job(job_id: str, accept_language: str | None = Header(default=None)):
+    locale = _resolve_locale(None, accept_language)
+    job = _job_or_404(job_id, locale)
+    assert _jobs is not None
+    if job.state not in FINAL_STATES:
+        await _jobs.cancel(job)
+    return JSONResponse({"job": job.id, "state": job.state})

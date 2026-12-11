@@ -32,6 +32,13 @@
     "file_too_large": "Uploaded file exceeds the {limit} byte size limit.",
     "missing_file_field": "Missing multipart file field ('image' or 'file').",
     "empty_raw_text": "Request body 'raw_text' must not be empty.",
-    "upstream_error": "Upstream AI/OCR backend error: {detail}"
+    "upstream_error": "Upstream AI/OCR backend error: {detail}",
+    "job_unauthorized": "Missing or invalid API token.",
+    "job_not_found": "Unknown import job.",
+    "job_not_done": "The import job has not finished yet.",
+    "job_not_available": "The import job did not produce a result.",
+    "job_queue_full": "Too many stored import jobs, try again shortly.",
+    "job_failed_generic": "The import failed: {detail}",
+    "job_failed_internal": "The import failed because of an unexpected error."
   }
 }

@@ -32,6 +32,13 @@
     "file_too_large": "Tệp vượt quá giới hạn {limit} byte.",
     "missing_file_field": "Thiếu trường tệp tải lên ('image' hoặc 'file').",
     "empty_raw_text": "Trường 'raw_text' không được để trống.",
-    "upstream_error": "Lỗi kết nối máy chủ AI/OCR: {detail}"
+    "upstream_error": "Lỗi kết nối máy chủ AI/OCR: {detail}",
+    "job_unauthorized": "Thiếu hoặc sai mã truy cập.",
+    "job_not_found": "Không tìm thấy tác vụ nhập đề.",
+    "job_not_done": "Tác vụ nhập đề chưa hoàn tất.",
+    "job_not_available": "Tác vụ nhập đề không tạo ra kết quả.",
+    "job_queue_full": "Đang có quá nhiều tác vụ được lưu, vui lòng thử lại sau ít phút.",
+    "job_failed_generic": "Nhập đề không thành công: {detail}",
+    "job_failed_internal": "Nhập đề không thành công do lỗi không mong muốn."
   }
 }

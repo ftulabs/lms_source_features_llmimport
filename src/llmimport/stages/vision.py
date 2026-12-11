@@ -231,6 +231,7 @@ async def _analyze_single_figure(
     settings: Settings,
     fig: ExtractedFigure,
     stats: VisionDispatchStats,
+    progress: JobProgress | None = None,
 ) -> None:
     messages = [
         {
@@ -245,7 +246,16 @@ async def _analyze_single_figure(
         "type": "json_schema",
         "json_schema": {"name": "figure_analysis", "schema": FIGURE_ANALYSIS_SCHEMA, "strict": True},
     }
-    outcome = await _dispatch_vision(pool, job_id, sem, settings, messages, max_tokens=512, response_format=rf)
+    try:
+        outcome = await _dispatch_vision(pool, job_id, sem, settings, messages, max_tokens=512, response_format=rf)
+    except Exception:
+        # A figure that cannot be classified is kept as an unknown figure. Failing the whole import
+        # because a logo could not be checked would be worse than embedding it.
+        fig.kind = "unknown"
+        fig.should_embed = True
+        if progress is not None:
+            progress.event("figure_unchecked", page=fig.page)
+        return
     _record_outcome(stats, outcome)
     try:
         parsed = json.loads(outcome.value)
@@ -397,7 +407,7 @@ async def run_vision_stage(
             t1 = time.monotonic()
             await asyncio.gather(
                 *[
-                    _analyze_single_figure(active_pool, active_job_id, sem, settings, fig, stats)
+                    _analyze_single_figure(active_pool, active_job_id, sem, settings, fig, stats, progress)
                     for fig in pending_figs
                 ]
             )

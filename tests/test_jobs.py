@@ -299,3 +299,19 @@ async def test_pool_of_switched_off_machines_falls_back_after_one_probe_timeout(
     assert pool.probed_unhealthy_count == 40
     # 40 sequential probes would take 8 s. Three concurrent batches take about 0.6 s.
     assert elapsed < 3.0, elapsed
+
+
+async def test_unreachable_backend_does_not_fail_an_import_that_only_needs_a_figure_check(monkeypatch):
+    async def always_fail(client, base_url, model, messages, **kwargs):
+        raise httpx.ConnectError("no route to host")
+
+    monkeypatch.setattr(vision_mod, "post_chat_completion", always_fail)
+    cfg = _scanned_settings(ocr_workers="", ocr_max_retries=0, enable_figure_vision=True)
+    sample = (FIXTURES_DIR / "rich_exam.docx").read_bytes()
+    progress = JobProgress("t3", "rich_exam.docx", len(sample))
+
+    result = await run_pipeline(sample, "rich_exam.docx", cfg, job_id="t3", progress=progress)
+
+    assert result.validation.valid
+    assert progress.stages["ocr"]["state"] == "done"
+    assert any(e["kind"] == "figure_unchecked" for e in progress.events)

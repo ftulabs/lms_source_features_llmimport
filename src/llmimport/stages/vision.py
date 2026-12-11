@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import io
 import json
 import time
-from typing import Any
+from typing import Any, Callable
 import uuid
 
 import httpx
@@ -18,6 +18,14 @@ from ..backends import DispatchOutcome, WorkerPool, post_chat_completion
 from ..config import Settings
 from ..ingest import PendingOCRPage, PreprocessedBundle
 from ..models import ExtractedFigure
+from ..progress import (
+    PAGE_DONE,
+    PAGE_FAILED,
+    PAGE_RETRY,
+    PAGE_RUNNING,
+    JobProgress,
+    worker_label,
+)
 from .rule_parser import normalize_ocr_text
 
 
@@ -112,11 +120,18 @@ async def _dispatch_vision(
     messages: list[dict[str, Any]],
     max_tokens: int,
     response_format: dict[str, Any] | None = None,
+    on_attempt: Callable[[int, str], None] | None = None,
 ) -> DispatchOutcome:
     api_key = settings.effective_ocr_api_key()
     extra_body = settings.parsed_ocr_extra_body()
+    attempts = 0
 
     async def _run(client: httpx.AsyncClient, base_url: str, model: str) -> str:
+        nonlocal attempts
+        attempts += 1
+        if on_attempt is not None:
+            on_attempt(attempts, base_url)
+
         async def _invoke() -> str:
             res = await post_chat_completion(
                 client,
@@ -156,6 +171,7 @@ async def _ocr_single_page(
     settings: Settings,
     item: PendingOCRPage,
     stats: VisionDispatchStats,
+    progress: JobProgress | None = None,
 ) -> tuple[int, str]:
     b64 = base64.b64encode(item.image_bytes).decode("ascii")
     user_parts: list[dict[str, Any]] = [
@@ -182,8 +198,29 @@ async def _ocr_single_page(
         {"role": "user", "content": user_parts},
     ]
 
-    outcome = await _dispatch_vision(pool, job_id, sem, settings, messages, max_tokens=settings.ocr_max_tokens)
+    def _on_attempt(attempt: int, base_url: str) -> None:
+        if progress is None:
+            return
+        if attempt == 1:
+            progress.page_state(item.page_index, PAGE_RUNNING)
+        else:
+            progress.page_state(item.page_index, PAGE_RETRY)
+            progress.event("retry", page=item.page_index, worker=worker_label(base_url))
+
+    try:
+        outcome = await _dispatch_vision(
+            pool, job_id, sem, settings, messages, max_tokens=settings.ocr_max_tokens, on_attempt=_on_attempt
+        )
+    except Exception:
+        if progress is not None:
+            progress.page_state(item.page_index, PAGE_FAILED)
+        raise
     _record_outcome(stats, outcome)
+    if progress is not None:
+        progress.page_state(item.page_index, PAGE_DONE)
+        progress.stage_update("ocr", done=progress.count_pages(PAGE_DONE))
+        if outcome.used_fallback:
+            progress.event("fallback", page=item.page_index, worker=worker_label(outcome.worker_url))
     return item.page_index, normalize_ocr_text(outcome.value)
 
 
@@ -303,12 +340,17 @@ async def run_vision_stage(
     settings: Settings,
     pool: WorkerPool | None = None,
     job_id: str | None = None,
+    progress: JobProgress | None = None,
 ) -> VisionDispatchStats:
     doc = bundle.doc
     stats = VisionDispatchStats()
     pending_figs = [f for f in doc.figures.values() if f.kind == "unknown"]
     if not bundle.ocr_queue and not (pending_figs and settings.enable_figure_vision):
+        if progress is not None:
+            progress.stage_skip("ocr", "text_layer" if doc.pages else "no_pages")
         return stats
+    if progress is not None:
+        progress.stage_start("ocr", done=0, total=len(bundle.ocr_queue))
 
     owned_pool = pool is None
     active_pool = pool or WorkerPool(
@@ -330,7 +372,7 @@ async def run_vision_stage(
         if bundle.ocr_queue:
             t0 = time.monotonic()
             tasks = [
-                _ocr_single_page(active_pool, active_job_id, sem, settings, item, stats)
+                _ocr_single_page(active_pool, active_job_id, sem, settings, item, stats, progress)
                 for item in bundle.ocr_queue
             ]
             results = await asyncio.gather(*tasks)
@@ -376,9 +418,19 @@ async def run_vision_stage(
                     elif fig.should_embed:
                         extra = f" | content: {fig.extracted_content}" if fig.extracted_content else ""
                         page.text += f"\n[FIGURE: {fig.fig_id} | kind={fig.kind} | desc={fig.description}{extra}]"
+    except Exception:
+        if progress is not None:
+            progress.stage_update("ocr", state="failed")
+        raise
     finally:
         stats.probed_unhealthy = max(0, active_pool.probed_unhealthy_count - probed_before)
         if owned_pool:
             await active_pool.close()
 
+    if progress is not None:
+        progress.stage_done(
+            "ocr",
+            done=len(bundle.ocr_queue),
+            figures=len(pending_figs) if settings.enable_figure_vision else 0,
+        )
     return stats

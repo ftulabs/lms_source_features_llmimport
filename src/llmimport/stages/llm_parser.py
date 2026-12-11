@@ -6,7 +6,7 @@ import asyncio
 import json
 import re
 import time
-from typing import Any
+from typing import Any, Awaitable
 
 import httpx
 
@@ -20,6 +20,7 @@ from ..models import (
     MCQOption,
     ProcessedDocument,
 )
+from ..progress import JobProgress
 
 EXTRACTION_JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -549,22 +550,38 @@ async def extract_questions(
     pool: WorkerPool | None = None,
     job_id: str = "llm",
     meta_out: dict[str, Any] | None = None,
+    progress: JobProgress | None = None,
 ) -> list[ExtractedQuestion]:
     t0 = time.monotonic()
     chunks = build_chunks(doc, settings.chunk_max_chars)
     valid_figs = {fid for fid, fig in doc.figures.items() if fig.should_embed}
     valid_fig_list = sorted(valid_figs)
+    active_chunks = [(idx, ch) for idx, ch in enumerate(chunks) if ch.strip()]
+    if progress is not None:
+        progress.stage_start("llm", done=0, total=len(active_chunks))
+
+    async def _tracked(coro: Awaitable[tuple[int, dict[str, Any], str]]) -> tuple[int, dict[str, Any], str]:
+        result = await coro
+        if progress is not None:
+            progress.stage_update("llm", done=progress.stages["llm"].get("done", 0) + 1)
+        return result
 
     sem = asyncio.Semaphore(max(1, settings.llm_concurrency))
-    async with httpx.AsyncClient() as client:
-        tasks = [
-            _extract_chunk(
-                client, sem, settings, ch, idx, len(chunks), valid_fig_list, pool=pool, job_id=job_id
-            )
-            for idx, ch in enumerate(chunks)
-            if ch.strip()
-        ]
-        results = await asyncio.gather(*tasks)
+    try:
+        async with httpx.AsyncClient() as client:
+            tasks = [
+                _tracked(
+                    _extract_chunk(
+                        client, sem, settings, ch, idx, len(chunks), valid_fig_list, pool=pool, job_id=job_id
+                    )
+                )
+                for idx, ch in active_chunks
+            ]
+            results = await asyncio.gather(*tasks)
+    except Exception:
+        if progress is not None:
+            progress.stage_update("llm", state="failed")
+        raise
 
     results.sort(key=lambda x: x[0])
     endpoints_used = sorted({ep for _, _, ep in results if ep})
@@ -626,4 +643,6 @@ async def extract_questions(
 
     questions = reconcile_answer_keys(all_items, all_keys)
     doc.timings_ms["llm_extraction"] = round((time.monotonic() - t0) * 1000.0, 1)
+    if progress is not None:
+        progress.stage_done("llm", done=len(active_chunks))
     return questions

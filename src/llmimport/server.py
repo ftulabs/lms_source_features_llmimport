@@ -205,6 +205,12 @@ async def index(
     return HTMLResponse(_render_index_html(_resolve_locale(locale, accept_language)))
 
 
+@app.get("/healthz")
+async def healthz() -> dict:
+    """Process liveness for container probes. It never calls a backend, so it answers at once."""
+    return {"status": "ok"}
+
+
 @app.get("/health")
 async def health() -> dict:
     backend_ok = False

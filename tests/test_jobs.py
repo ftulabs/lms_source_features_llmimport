@@ -67,6 +67,15 @@ def test_job_runs_to_completion_and_serves_result():
         assert body["locale"] == "en"
 
 
+def test_healthz_answers_without_calling_a_backend(monkeypatch):
+    def boom(*args, **kwargs):
+        raise AssertionError("healthz must not call a backend")
+
+    monkeypatch.setattr(srv.httpx, "AsyncClient", boom)
+    with TestClient(app) as client:
+        assert client.get("/healthz").json() == {"status": "ok"}
+
+
 def test_job_api_rejects_bad_requests():
     with TestClient(app) as client:
         assert client.get("/api/v1/jobs/nope").status_code == 404
@@ -249,3 +258,44 @@ async def test_failed_ocr_page_marks_the_stage_and_the_job_error(monkeypatch):
     progress.mark_failed("The import failed.")
     assert progress.error["stage"] == "ocr"
     assert progress.state == "failed"
+
+
+class _SlowDeadProbe:
+    """A machine that is switched off: every probe runs into its timeout."""
+
+    def __init__(self, delay_s: float) -> None:
+        self.delay_s = delay_s
+        self.calls = 0
+
+    async def probe(self, client, base_v1_url, timeout_s):
+        self.calls += 1
+        await asyncio.sleep(self.delay_s)
+        return "unhealthy"
+
+
+async def test_pool_of_switched_off_machines_falls_back_after_one_probe_timeout():
+    probe = _SlowDeadProbe(delay_s=0.2)
+    pool = WorkerPool(
+        worker_urls=[f"http://x-{n:02d}:8080/v1" for n in range(40)],
+        worker_model="worker-model",
+        fallback_url="http://ml.invalid/v1",
+        fallback_model="gpu-model",
+        cooldown_s=30.0,
+        probe=probe,
+        probe_batch_size=16,
+    )
+
+    async def fn(_client, url, model):
+        return url
+
+    try:
+        t0 = time.monotonic()
+        outcome = await pool.submit("job", fn)
+        elapsed = time.monotonic() - t0
+    finally:
+        await pool.close()
+
+    assert outcome.used_fallback is True
+    assert pool.probed_unhealthy_count == 40
+    # 40 sequential probes would take 8 s. Three concurrent batches take about 0.6 s.
+    assert elapsed < 3.0, elapsed

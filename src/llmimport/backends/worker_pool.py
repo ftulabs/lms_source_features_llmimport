@@ -50,6 +50,7 @@ class WorkerPool:
         probe: WorkerProbe | None = None,
         probe_name: str = "auto",
         probe_timeout_s: float = 2.0,
+        probe_batch_size: int = 16,
     ) -> None:
         self.worker_urls = [u.rstrip("/") for u in worker_urls if u.strip()]
         self.worker_model = worker_model
@@ -60,6 +61,7 @@ class WorkerPool:
         self.slots_per_node = max(1, slots_per_node)
         self.probe: WorkerProbe = probe or build_probe(probe_name, slots_per_node=self.slots_per_node)
         self.probe_timeout_s = probe_timeout_s
+        self.probe_batch_size = max(1, probe_batch_size)
 
         self._lock = asyncio.Lock()
         self._in_flight: dict[str, int] = {}
@@ -89,20 +91,26 @@ class WorkerPool:
                     continue
                 candidates.append(u)
 
-        for u in candidates:
-            state = await self.probe.probe(client, u, self.probe_timeout_s)
-            if state == "unhealthy":
+        # Probe in small concurrent batches, in round-robin order. A pool of machines that are
+        # switched off would otherwise cost one probe timeout per machine on every cycle.
+        for start in range(0, len(candidates), self.probe_batch_size):
+            batch = candidates[start : start + self.probe_batch_size]
+            states = await asyncio.gather(
+                *(self.probe.probe(client, u, self.probe_timeout_s) for u in batch)
+            )
+            for u, state in zip(batch, states):
+                if state == "unhealthy":
+                    async with self._lock:
+                        self._unhealthy_until[u] = time.monotonic() + self.cooldown_s
+                        self.probed_unhealthy_count += 1
+                    continue
+                if state == "busy":
+                    continue
                 async with self._lock:
-                    self._unhealthy_until[u] = time.monotonic() + self.cooldown_s
-                    self.probed_unhealthy_count += 1
-                continue
-            if state == "busy":
-                continue
-            async with self._lock:
-                if self._in_flight.get(u, 0) < self.slots_per_node:
-                    self._in_flight[u] = self._in_flight.get(u, 0) + 1
-                    self._rr_cursor = (self.worker_urls.index(u) + 1) % len(self.worker_urls)
-                    return u
+                    if self._in_flight.get(u, 0) < self.slots_per_node:
+                        self._in_flight[u] = self._in_flight.get(u, 0) + 1
+                        self._rr_cursor = (self.worker_urls.index(u) + 1) % len(self.worker_urls)
+                        return u
         return None
 
     async def _all_workers_down(self, excluded: set[str]) -> bool:
